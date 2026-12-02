@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<script src="../../gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>抽選演出ワイヤー案</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: ワイヤー段階の比較提案
+   IDEA ブースのモニターに並ぶ6つの抽選機。どれも同じ抽選ロジックの「見せ方違い」
+   PICTURE 各案の動くワイヤー（実際に回せる）
+   COLOUR ダーク固定。グレーの線画＋アーティスト差し替え用アクセント1色
+   TYPE Noto Sans JP 900 + 400
+   LAYOUT 上: 結論と共通構造 / 中: 6案グリッド / 下: 比較表と処理時間 */
+:root{color-scheme:dark;--bg:#0e0f11;--surface:#16181b;--surface2:#1d2024;--line:#2c3036;--line2:#3a3f46;--ink:#ececee;--muted:#9b9ea6;--accent:#d9d9d9;--accent-ink:#0e0f11}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.1;letter-spacing:-.02em;margin:0 0 14px;font-weight:900}
+h2{font-size:24px;line-height:1.25;margin:0 0 12px;font-weight:900}
+h3{font-size:19px;margin:0;font-weight:900}
+p{margin:0 0 10px}
+.lead{color:var(--muted);max-width:70ch}
+.head{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;align-items:end}
+.rec{border:1px solid var(--line2);border-radius:10px;padding:16px 18px;background:var(--surface)}
+.rec b{color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center;font-size:14px;color:var(--muted)}
+.chip{border:1px solid var(--line2);background:var(--surface2);color:var(--ink);border-radius:99px;padding:6px 12px 6px 8px;font:inherit;font-size:14px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.chip i{width:16px;height:16px;border-radius:50%;display:inline-block}
+.chip[aria-pressed=true]{border-color:var(--ink)}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:22px}
+.flow div{border:1px dashed var(--line2);border-radius:8px;padding:12px 14px;position:relative;font-size:14px;color:var(--muted)}
+.flow div b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}
+.flow div.sw{border-style:solid;border-color:var(--accent)}
+.flow div+div::before{content:"→";position:absolute;left:-12px;top:50%;transform:translate(-50%,-50%);color:var(--muted)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--muted);margin-top:4px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;margin-top:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;transition:border-color .3s,box-shadow .3s}
+.card.win-a{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.card header{padding:16px 18px 0;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.card header span{font-size:13px;color:var(--muted);white-space:nowrap}
+.sub{padding:4px 18px 0;color:var(--muted);font-size:14px}
+.stage{margin:14px 18px 0;height:260px;border:1px solid var(--line);border-radius:8px;background:var(--bg);position:relative;overflow:hidden;display:grid;place-items:center}
+.bar{display:flex;gap:10px;align-items:center;padding:12px 18px 0}
+.go{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;font:inherit;font-weight:700;font-size:15px;padding:10px 18px;min-height:44px;cursor:pointer}
+.go:disabled{opacity:.4;cursor:default}
+.res{font-size:14px;color:var(--muted)}
+.res b{color:var(--ink);font-size:16px}
+.card.win-a .res b{color:var(--accent)}
+dl{margin:14px 18px 18px;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 12px;font-size:14px;border-top:1px solid var(--line);padding-top:12px}
+dt{color:var(--muted)}
+dd{margin:0}
+/* wheel */
+.wheel{width:220px;height:220px;transition:transform 3.4s cubic-bezier(.1,.65,.08,1)}
+.ptr{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:18px solid var(--ink);z-index:2}
+/* light */
+.ring{display:grid;grid-template-columns:repeat(4,52px);grid-template-rows:repeat(4,52px);gap:6px}
+.ring .t{border:1px solid var(--line2);border-radius:6px;display:grid;place-items:center;font-weight:900;color:var(--muted);transition:background .08s}
+.ring .t.on{background:var(--ink);color:var(--bg)}
+.ring .t.on.a{background:var(--accent);color:var(--accent-ink)}
+.ring .c{grid-column:2/4;grid-row:2/4;border:1px dashed var(--line2);border-radius:6px;display:grid;place-items:center;text-align:center;font-size:13px;color:var(--muted);padding:4px}
+.ring .c b{display:block;font-size:22px;color:var(--ink)}
+/* gacha */
+.mach{position:relative;width:150px;height:220px}
+.dome{position:absolute;top:0;left:15px;width:120px;height:120px;border:2px solid var(--line2);border-radius:50%;overflow:hidden}
+.dome i{position:absolute;width:26px;height:26px;border-radius:50%;border:2px solid var(--line2)}
+.dome.shake{animation:sh .12s linear 6}
+@keyframes sh{0%{transform:translateX(0)}25%{transform:translateX(-3px) rotate(-2deg)}75%{transform:translateX(3px) rotate(2deg)}}
+.body{position:absolute;top:112px;left:5px;width:140px;height:100px;border:2px solid var(--line2);border-radius:8px;background:var(--surface)}
+.knob{position:absolute;top:28px;left:50px;width:40px;height:40px;border:2px solid var(--line2);border-radius:50%;transition:transform .6s}
+.knob::after{content:"";position:absolute;left:17px;top:4px;width:2px;height:28px;background:var(--line2)}
+.knob.turn{transform:rotate(360deg)}
+.cap{position:absolute;left:50%;top:50%;width:74px;height:74px;margin:-37px 0 0 -37px;opacity:0;z-index:3}
+.cap .top,.cap .bot{position:absolute;left:0;width:74px;height:37px;border:2px solid var(--ink);transition:transform .45s}
+.cap .top{top:0;border-radius:37px 37px 0 0;border-bottom-width:1px}
+.cap .bot{bottom:0;border-radius:0 0 37px 37px;border-top-width:1px;background:var(--surface2)}
+.cap .lbl{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:20px;opacity:0;transition:opacity .3s .2s}
+.cap.show{opacity:1;animation:drop .55s cubic-bezier(.3,1.4,.6,1)}
+@keyframes drop{from{transform:translateY(80px) scale(.4)}to{transform:none}}
+.cap.open .top{transform:translateY(-26px) rotate(-18deg)}
+.cap.open .bot{transform:translateY(26px)}
+.cap.open .lbl{opacity:1}
+.cap.a .top,.cap.a .bot{border-color:var(--accent)}
+.cap.a .lbl{color:var(--accent)}
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 75%,transparent);opacity:0;transition:opacity .3s;z-index:2}
+.scrim.on{opacity:1}
+/* boxes / cards */
+.row{display:flex;gap:14px;justify-content:center;align-items:flex-end}
+.box{width:78px;height:92px;position:relative;background:none;border:0;padding:0;cursor:pointer;color:var(--ink);font:inherit}
+.box .lid{position:absolute;top:0;left:-4px;right:-4px;height:22px;border:2px solid var(--line2);border-radius:4px;background:var(--surface2);transition:transform .5s;z-index:2}
+.box .bx{position:absolute;top:20px;left:0;right:0;bottom:0;border:2px solid var(--line2);border-top:0;border-radius:0 0 4px 4px;display:grid;place-items:center;font-weight:900;font-size:22px;color:var(--muted)}
+.box.open .lid{transform:translateY(-34px) rotate(-14deg)}
+.box.open .bx{color:var(--ink);border-color:var(--ink)}
+.box.open.a .bx{color:var(--accent);border-color:var(--accent)}
+.box.dim{opacity:.25}
+.cards{display:flex;justify-content:center}
+.cd{width:62px;height:92px;margin:0 -4px;perspective:600px;background:none;border:0;padding:0;cursor:pointer;font:inherit;transition:transform .3s}
+.cd:nth-child(1){transform:rotate(-12deg) translateY(10px)}.cd:nth-child(2){transform:rotate(-6deg) translateY(3px)}.cd:nth-child(4){transform:rotate(6deg) translateY(3px)}.cd:nth-child(5){transform:rotate(12deg) translateY(10px)}
+.cd .in{position:relative;width:100%;height:100%;transition:transform .6s;transform-style:preserve-3d}
+.cd .f,.cd .b{position:absolute;inset:0;border-radius:6px;backface-visibility:hidden;display:grid;place-items:center;border:2px solid var(--line2)}
+.cd .b{background:repeating-linear-gradient(45deg,var(--surface2) 0 6px,var(--surface) 6px 12px)}
+.cd .f{transform:rotateY(180deg);background:var(--surface);color:var(--ink);font-weight:900;font-size:22px;border-color:var(--ink)}
+.cd.flip{transform:translateY(-24px) scale(1.15);z-index:2}
+.cd.flip .in{transform:rotateY(180deg)}
+.cd.flip.a .f{color:var(--accent);border-color:var(--accent)}
+.cd.dim{opacity:.25}
+/* slot */
+.reels{display:flex;gap:8px;padding:10px;border:2px solid var(--line2);border-radius:10px}
+.reel{width:64px;height:72px;overflow:hidden;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.strip div{height:72px;display:grid;place-items:center;font-weight:900;font-size:30px;color:var(--muted)}
+.reels.done .strip div:last-child{color:var(--ink)}
+.reels.done.a{border-color:var(--accent)}
+.reels.done.a .strip div:last-child{color:var(--accent)}
+.hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:13px;color:var(--muted)}
+/* table, calc */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:720px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500}
+td:first-child{font-weight:700;white-space:nowrap}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.calc{border:1px solid var(--line);border-radius:12px;padding:18px;background:var(--surface)}
+.calc label{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px;align-items:center;font-size:14px;margin-bottom:10px}
+.calc input{background:var(--bg);color:var(--ink);border:1px solid var(--line2);border-radius:6px;font:inherit;font-size:16px;padding:8px 10px;width:100%}
+.out{font-size:clamp(32px,4vw,44px);font-weight:900;line-height:1.1;margin-top:8px}
+.out small{font-size:15px;font-weight:400;color:var(--muted);display:block;margin-top:4px}
+ul{margin:0;padding-left:1.2em}
+li{margin-bottom:6px}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+@media(max-width:860px){.head,.cols{grid-template-columns:minmax(0,1fr)}.flow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.flow div:nth-child(3)::before{display:none}}
+@media(max-width:420px){.ring{grid-template-columns:repeat(4,46px);grid-template-rows:repeat(4,46px)}}
+</style>
+
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <a href="../" style="display:inline-block;margin-bottom:14px;font-size:14px;color:var(--muted);text-decoration:none">← 抽選演出サイト</a>
+  <div class="head">
+    <div>
+      <h1>抽選演出のワイヤー案 6種</h1>
+      <p class="lead">ルーレットに限らず「回す・引く・開ける」タイプの演出を6つ並べました。どの案も実際に動かせます。デザインはまだ入れず、ダークの線画だけです。</p>
+    </div>
+    <div class="rec">
+      <p><b>どの案でも今回の仕様は実現できます。</b>結果（在庫の管理や、A賞を16時までに出し切る制御）は押した瞬間に先に決めて、演出はそれを見せるだけにするからです。そのため、演出は今回の運用とアーティストへの合わせやすさで選べます。</p>
+      <p style="margin:0">第一候補は <b>B. 光の巡回</b> と <b>C. ガチャ</b>。速くて、はずれのない「必ず何か出る」がそのまま伝わります。</p>
+    </div>
+  </div>
+
+  <div class="flow" aria-label="共通の構造">
+    <div><b>抽選ロジック</b>在庫数・16時までの制御。全アーティスト共通</div>
+    <div><b>結果</b>A / B / C を先に決める</div>
+    <div><b>演出テンプレート</b>下の6種から選ぶ</div>
+    <div class="sw"><b>スキン（差し替え）</b>色・ロゴ・景品名と画像・背景</div>
+  </div>
+
+  <div class="ctrl" style="margin-top:18px">
+    <span>アクセント色（アーティストごとに差し替える部分の例）</span>
+    <div class="chips" id="chips" style="margin:0"></div>
+  </div>
+  <div class="ctrl">
+    <span>次の結果</span>
+    <div class="seg" id="force"></div>
+    <span>実際の比率だとA賞はほぼ出ないため、A賞の演出を見たいときは「A」を選んでください</span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>6案の比較</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>案</th><th>1回の目安</th><th>操作</th><th>タッチ画面</th><th>A賞の盛り上げ</th><th>差し替えやすさ</th><th>気になる点</th></tr></thead>
+    <tbody id="tbody"></tbody>
+  </table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div class="calc">
+    <h2>1台で何時間かかるか</h2>
+    <label for="n">対象人数<input id="n" type="number" value="3510" min="1"></label>
+    <label for="sp">演出の秒数<input id="sp" type="number" value="4" min="0" step="0.5"></label>
+    <label for="hd">受付確認〜景品の受け渡しの秒数<input id="hd" type="number" value="20" min="0"></label>
+    <label for="dv">台数<input id="dv" type="number" value="1" min="1"></label>
+    <div class="out" id="out"></div>
+    <p class="note">秒数は仮の値です。演出より、受付と受け渡しの時間のほうが全体に効きます。</p>
+  </div>
+  <div>
+    <h2>次に決めたいこと</h2>
+    <ul>
+      <li>ボタン（物理・画面）だけで回すか、タッチで選ばせるか。D・E・Fはタッチ前提です</li>
+      <li>1回の演出は何秒までに収めるか（左の試算から、5秒以内が目安）</li>
+      <li>1台で回し切れない場合、台数を増やすか、全員ではなく一部の人だけ回す形にするか</li>
+      <li>A賞のときだけ、音・光・画面全体の演出を特別にするか</li>
+      <li>アーティストごとに差し替える範囲：色、ロゴ、景品の名前と画像、背景。演出の種類も選べるようにするか</li>
+    </ul>
+  </div>
+</div></section>
+
+<script>
+{
+const P={A:{l:'A賞',n:'ミーグリ参加券'},B:{l:'B賞',n:'ピクチャーチケット'},C:{l:'C賞',n:'武道館ステッカー'}};
+let force='rand';
+const pick=()=>{if(force!=='rand')return force;const r=Math.random()*3510;return r<10?'A':r<2010?'B':'C'};
+const ACC=[['グレー（ワイヤー）','#d9d9d9','#0e0f11'],['例：シアン','#4fd1e8','#071418'],['例：ピンク','#ff6fae','#1a0710'],['例：ゴールド','#e9c46a','#191407']];
+const chips=document.getElementById('chips');
+chips.innerHTML=ACC.map((a,i)=>`<button class="chip" aria-pressed="${i===0}" data-i="${i}"><i style="background:${a[1]}"></i>${a[0]}</button>`).join('');
+chips.addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const a=ACC[b.dataset.i];document.documentElement.style.setProperty('--accent',a[1]);document.documentElement.style.setProperty('--accent-ink',a[2]);chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c===b))});
+const fz=document.getElementById('force');
+fz.innerHTML=[['rand','実際の比率'],['A','A'],['B','B'],['C','C']].map(([k,t])=>`<button data-k="${k}" aria-pressed="${k==='rand'}">${t}</button>`).join('');
+fz.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;force=b.dataset.k;fz.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+
+const PAT=['A','B','C','B','C','B','C','B','C','B','C','B'];
+const D=[
+ {id:'wheel',name:'A. ホイール',sec:'約4秒',sub:'いわゆるルーレット。回転して、上の矢印で止まる',op:'ボタン1つ',touch:'不要',aBoost:'△ 止まる直前の減速で溜める',swap:'◎ 盤面の色とロゴだけ',worry:'枠の数が確率に見えやすい。A賞の枠を1つ置くと「当たりやすそう」に見える',
+  dl:[['向く場面','ルーレットらしさがいちばん伝わる。モニター1台で遠くからも見える'],['差し替え','盤面の色、中央のロゴ、枠の景品名'],['注意','盤面の枠の比率と実際の確率は一致しない。見た目の説明を決めておく']]},
+ {id:'light',name:'B. 光の巡回',sec:'約3秒',sub:'並んだマスを光が回って止まる。電飾のルーレットに近い',op:'ボタン1つ',touch:'不要',aBoost:'◎ 止まったマスと中央を光らせやすい',swap:'◎ マスと中央の差し替えだけ',worry:'動きが小さいので、モニターが小さいと地味になる',
+  dl:[['向く場面','最速クラス。行列をさばきたいブース向き'],['差し替え','マスの色、中央のロゴ、景品名'],['注意','マスの数が確率に見えるのはAと同じ']]},
+ {id:'gacha',name:'C. ガチャ',sec:'約3秒',sub:'ハンドルを回すとカプセルが出て、開くと中身が分かる',op:'ボタン1つ',touch:'不要',aBoost:'○ カプセルの色や開き方を変えられる',swap:'○ 本体の形まで変えると手間',worry:'本体の作り込み次第で見え方が大きく変わる',
+  dl:[['向く場面','はずれがない「必ず何か出る」が自然に伝わる。グッズのガチャ文化とも合う'],['差し替え','本体の色、ロゴ、カプセルの色、景品名'],['注意','カプセルの色で賞が分かるなら、出た瞬間に結果が伝わる']]},
+ {id:'box',name:'D. 箱を選ぶ',sec:'約2秒＋選ぶ時間',sub:'3つの箱から1つ選んで開ける',op:'タッチで選ぶ',touch:'必要',aBoost:'○ 開いた箱を光らせる',swap:'◎ 箱の色とロゴ',worry:'選ばなかった箱の中身は見せない（結果は先に決まっているため）',
+  dl:[['向く場面','自分で選んだ実感がある。ミステリーボックスらしい'],['差し替え','箱の色、リボン、ロゴ'],['注意','迷う人がいると時間が延びる。選ぶまでの制限時間を設けるか']]},
+ {id:'card',name:'E. カードをめくる',sec:'約2秒＋選ぶ時間',sub:'伏せたカードから1枚選んでめくる',op:'タッチで選ぶ',touch:'必要',aBoost:'○ めくった面を特別なデザインにできる',swap:'◎ カードの裏面にアーティストのデザインを入れやすい',worry:'選ばなかったカードは開かない。D案と同じ',
+  dl:[['向く場面','トレカやフォトカードに近い。カード裏面がアーティストらしさを出す一番の場所になる'],['差し替え','カードの裏面、表面の枠、景品名'],['注意','枚数が多いと迷う。5枚程度まで']]},
+ {id:'slot',name:'F. スロット',sec:'約3秒',sub:'3つのリールが順に止まり、そろった記号が賞になる',op:'ボタン1つ（止めるのは自動）',touch:'不要',aBoost:'△ 毎回そろうので特別感を出しにくい',swap:'○ 記号を景品の絵にすると差し替えが増える',worry:'はずれがなく毎回そろうので、スロットらしい「惜しい」が作れない',
+  dl:[['向く場面','止まる順番で溜めを作れる'],['差し替え','リールの記号（景品の画像）、筐体の色'],['注意','はずれのない今回の仕様とは相性が弱い']]}
+];
+const grid=document.getElementById('grid');
+grid.innerHTML=D.map(d=>`<article class="card" id="c-${d.id}"><header><h3>${d.name}</h3><span>${d.sec}</span></header><p class="sub">${d.sub}</p><div class="stage" id="s-${d.id}"></div><div class="bar"><button class="go" id="g-${d.id}">${d.touch==='必要'?'おまかせで開ける':'回す'}</button><span class="res" id="r-${d.id}">まだ回していません</span></div><dl>${d.dl.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></article>`).join('');
+document.getElementById('tbody').innerHTML=D.map(d=>`<tr><td>${d.name}</td><td>${d.sec}</td><td>${d.op}</td><td>${d.touch}</td><td>${d.aBoost}</td><td>${d.swap}</td><td>${d.worry}</td></tr>`).join('');
+
+const $=id=>document.getElementById(id);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function show(id,res,t0){$('c-'+id).classList.toggle('win-a',res==='A');$('r-'+id).innerHTML=`<b>${P[res].l}</b> ${P[res].n}　${((performance.now()-t0)/1000).toFixed(1)}秒`}
+function startRun(id){$('c-'+id).classList.remove('win-a');$('r-'+id).textContent='抽選中…';$('g-'+id).disabled=true;return performance.now()}
+function endRun(id){$('g-'+id).disabled=false}
+
+/* A wheel */
+{const s=$('s-wheel');let rot=0;const N=12,R=100;
+ const seg=PAT.map((k,i)=>{const a0=(i*30-90)*Math.PI/180,a1=((i+1)*30-90)*Math.PI/180,am=((i+.5)*30-90)*Math.PI/180;
+  const p=`M100 100 L${100+R*Math.cos(a0)} ${100+R*Math.sin(a0)} A${R} ${R} 0 0 1 ${100+R*Math.cos(a1)} ${100+R*Math.sin(a1)}Z`;
+  const tx=100+70*Math.cos(am),ty=100+70*Math.sin(am);
+  return `<path d="${p}" fill="${k==='A'?'var(--accent)':i%2?'var(--surface2)':'var(--surface)'}" stroke="var(--line2)"/><text x="${tx}" y="${ty}" text-anchor="middle" dominant-baseline="central" fill="${k==='A'?'var(--accent-ink)':'var(--muted)'}" font-weight="900" font-size="15" transform="rotate(${(i+.5)*30} ${tx} ${ty})">${k}</text>`}).join('');
+ s.innerHTML=`<div class="ptr"></div><svg class="wheel" viewBox="0 0 200 200">${seg}<circle cx="100" cy="100" r="22" fill="var(--bg)" stroke="var(--line2)"/><text x="100" y="100" text-anchor="middle" dominant-baseline="central" fill="var(--muted)" font-size="10">LOGO</text></svg>`;
+ const w=s.querySelector('.wheel');
+ $('g-wheel').onclick=async()=>{const t0=startRun('wheel'),res=pick();const idx=PAT.map((k,i)=>k===res?i:-1).filter(i=>i>=0);const i=idx[Math.floor(Math.random()*idx.length)];
+  const center=i*30+15+(Math.random()*16-8);const desired=(360-center)%360;const cur=((rot%360)+360)%360;rot+=360*5+((desired-cur+360)%360);
+  w.style.transform=`rotate(${rot}deg)`;await wait(3450);show('wheel',res,t0);endRun('wheel')}}
+
+/* B light */
+{const s=$('s-light');const pos=[[1,1],[1,2],[1,3],[1,4],[2,4],[3,4],[4,4],[4,3],[4,2],[4,1],[3,1],[2,1]];
+ s.innerHTML=`<div class="ring">${pos.map(([r,c],i)=>`<div class="t${PAT[i]==='A'?' a':''}" style="grid-row:${r};grid-column:${c}">${PAT[i]}</div>`).join('')}<div class="c" id="lc">LOGO<br>ボタンを押して</div></div>`;
+ const tiles=[...s.querySelectorAll('.t')];let at=0;
+ $('g-light').onclick=async()=>{const t0=startRun('light'),res=pick();const idx=PAT.map((k,i)=>k===res?i:-1).filter(i=>i>=0);const target=idx[Math.floor(Math.random()*idx.length)];
+  const steps=24+((target-at+12)%12);$('lc').innerHTML='…';
+  for(let k=1;k<=steps;k++){tiles.forEach(t=>t.classList.remove('on'));at=(at+1)%12;tiles[at].classList.add('on');const p=k/steps;await wait(40+260*p**3)}
+  $('lc').innerHTML=`<span><b>${P[res].l}</b>${P[res].n}</span>`;show('light',res,t0);endRun('light')}}
+
+/* C gacha */
+{const s=$('s-gacha');let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+ const balls=Array.from({length:14},()=>`<i style="left:${rnd()*90}px;top:${40+rnd()*60}px"></i>`).join('');
+ s.innerHTML=`<div class="mach"><div class="dome" id="dome">${balls}</div><div class="body"><div class="knob" id="knob"></div></div></div><div class="scrim" id="gs"></div><div class="cap" id="cap"><div class="top"></div><div class="bot"></div><div class="lbl" id="capl"></div></div>`;
+ $('g-gacha').onclick=async()=>{const t0=startRun('gacha'),res=pick();const cap=$('cap'),kn=$('knob');cap.className='cap';$('gs').classList.remove('on');kn.classList.remove('turn');void kn.offsetWidth;
+  kn.classList.add('turn');$('dome').classList.add('shake');await wait(750);$('dome').classList.remove('shake');
+  $('capl').textContent=P[res].l;$('gs').classList.add('on');cap.classList.add('show');if(res==='A')cap.classList.add('a');await wait(900);cap.classList.add('open');await wait(600);show('gacha',res,t0);endRun('gacha')}}
+
+/* D box */
+{const s=$('s-box');s.innerHTML=`<div class="row">${[0,1,2].map(i=>`<button class="box" data-i="${i}" aria-label="箱${i+1}"><div class="lid"></div><div class="bx">?</div></button>`).join('')}</div><div class="hint">箱をタップ</div>`;
+ const bs=[...s.querySelectorAll('.box')];let busy=false;
+ const open=async i=>{if(busy)return;busy=true;bs.forEach(b=>{b.className='box';b.querySelector('.bx').textContent='?'});await wait(50);const t0=startRun('box'),res=pick();
+  bs.forEach((b,j)=>{if(j!==i)b.classList.add('dim')});await wait(350);bs[i].querySelector('.bx').textContent=res;bs[i].classList.add('open');if(res==='A')bs[i].classList.add('a');await wait(900);show('box',res,t0);endRun('box');busy=false};
+ bs.forEach((b,i)=>b.onclick=()=>open(i));$('g-box').onclick=()=>open(Math.floor(Math.random()*3))}
+
+/* E card */
+{const s=$('s-card');s.innerHTML=`<div class="cards">${[0,1,2,3,4].map(i=>`<button class="cd" aria-label="カード${i+1}"><div class="in"><div class="b"></div><div class="f"></div></div></button>`).join('')}</div><div class="hint">カードをタップ</div>`;
+ const cs=[...s.querySelectorAll('.cd')];let busy=false;
+ const flip=async i=>{if(busy)return;busy=true;cs.forEach(c=>c.className='cd');await wait(300);const t0=startRun('card'),res=pick();
+  cs.forEach((c,j)=>{if(j!==i)c.classList.add('dim')});cs[i].querySelector('.f').textContent=res;if(res==='A')cs[i].classList.add('a');cs[i].classList.add('flip');await wait(1100);show('card',res,t0);endRun('card');busy=false};
+ cs.forEach((c,i)=>c.onclick=()=>flip(i));$('g-card').onclick=()=>flip(Math.floor(Math.random()*5))}
+
+/* F slot */
+{const s=$('s-slot');s.innerHTML=`<div class="reels" id="rl">${[0,1,2].map(()=>`<div class="reel"><div class="strip"></div></div>`).join('')}</div>`;
+ const strips=[...s.querySelectorAll('.strip')];const L='ABCBCBCBC';
+ const build=(st,res,len)=>{st.style.transition='none';st.style.transform='translateY(0)';st.innerHTML=Array.from({length:len},(_,k)=>`<div>${k===len-1?res:L[Math.floor(Math.random()*L.length)]}</div>`).join('')};
+ strips.forEach(st=>build(st,'?',1));
+ $('g-slot').onclick=async()=>{const t0=startRun('slot'),res=pick();const rl=$('rl');rl.className='reels';
+  const lens=[18,24,30];strips.forEach((st,i)=>build(st,res,lens[i]));void rl.offsetWidth;
+  strips.forEach((st,i)=>{const d=1.4+i*.5;st.style.transition=`transform ${d}s cubic-bezier(.2,.7,.2,1)`;st.style.transform=`translateY(${-(lens[i]-1)*72}px)`});
+  await wait(2500);rl.classList.add('done');if(res==='A')rl.classList.add('a');show('slot',res,t0);endRun('slot')}}
+
+/* calc */
+const calc=()=>{const n=+$('n').value||0,sp=+$('sp').value||0,hd=+$('hd').value||0,dv=Math.max(1,+$('dv').value||1);const h=n*(sp+hd)/dv/3600;
+ $('out').innerHTML=`約${h.toFixed(1)}時間<small>1人あたり${(sp+hd).toFixed(1)}秒 × ${n.toLocaleString()}人 ÷ ${dv}台</small>`};
+['n','sp','hd','dv'].forEach(i=>$(i).addEventListener('input',calc));calc();
+}
+</script>
+</body>
+</html>

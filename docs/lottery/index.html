@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<script src="../gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>抽選演出サイト</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<!--
+  抽選演出サイト（FCブース用の抽選機プロトタイプ集）
+  構成: docs/lottery/<プロトタイプ名>/index.html を1つずつ置き、下の「プロトタイプ」リストに <a class="item"> を1つ足す。
+  各プロトタイプは ../../gate.js を読み、先頭に「← 抽選演出サイト」の戻りリンクを置く。
+-->
+<style>
+:root{color-scheme:dark;--bg:#0a0a0a;--surface:rgba(255,255,255,.04);--line:rgba(255,255,255,.09);--ink:#f2f2f4;--muted:rgba(255,255,255,.5)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans JP",system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:40px max(5vw,16px) 64px}
+.back{font-size:14px;color:var(--muted);text-decoration:none}
+h1{font-size:clamp(30px,5vw,40px);line-height:1.15;margin:18px 0 8px;font-weight:900;letter-spacing:-.02em}
+.lead{color:var(--muted);margin:0 0 24px}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin-bottom:36px}
+.spec div{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--surface);font-size:13px;color:var(--muted)}
+.spec b{display:block;color:var(--ink);font-size:17px}
+h2{font-size:15px;font-weight:700;color:var(--muted);margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.list{display:flex;flex-direction:column;gap:12px}
+.item{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:16px;align-items:center;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;text-decoration:none;transition:background .2s}
+a.item:hover{background:rgba(255,255,255,.08)}
+.no{font-weight:900;font-size:20px;color:var(--muted)}
+.t{font-weight:700;font-size:17px}
+.d{font-size:13px;color:var(--muted)}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--muted);white-space:nowrap}
+.item.plan{border-style:dashed;opacity:.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← Prototypes</a>
+  <h1>抽選演出サイト</h1>
+  <p class="lead">FCブースに置く1台で回す抽選機のプロトタイプ集。初回は AYUMU IMAZU 武道館公演向けで、ほかのアーティストにも色・ロゴ・景品を差し替えて使える形を目指します。</p>
+
+  <div class="spec">
+    <div><b>A賞 10</b>ミーグリ参加券。16時までに出し切る</div>
+    <div><b>B賞 2,000</b>ピクチャーチケット</div>
+    <div><b>C賞 1,500</b>武道館ステッカー</div>
+    <div><b>はずれなし</b>ブース1台で完結・オフラインで動作</div>
+  </div>
+
+  <h2>プロトタイプ</h2>
+  <div class="list">
+    <a class="item" href="styles/">
+      <span class="no">01</span>
+      <span><span class="t">演出スタイル比較（ワイヤー）</span><br><span class="d">ホイール・光の巡回・ガチャ・箱・カード・スロットの6案を、ダークの線画で実際に回して比べる。1台あたりの処理時間の試算つき</span></span>
+      <span class="tag">12/2</span>
+    </a>
+  </div>
+</div>
+</body>
+</html>
