@@ -482,7 +482,7 @@ h2{font-size:16px;font-weight:700;margin:0}
           <li>区切った分は「確認中」のブロック（薄い黄色）になる。そのあとの投稿は次の収録中ブロックに入る</li>
           <li>確認中のブロックは、すべての投稿にチェックが付いた選択モード。公開しない投稿はチェックを外すだけ（頭の雑談なども外せば、2曲目の話から出せる）</li>
           <li>書き換えは各投稿の「•••」から。書き換えた投稿には赤いチップで「編集」、チェックを外した投稿には「削除」と出る（本人への通知はしない）</li>
-          <li>「公開」の左の「キャンセル」で収録中に戻せる（区切り直し）。外したチェックと書き換えはそのまま残るので、審査をやり直さなくてよい</li>
+          <li>「公開」の左の「キャンセル」で収録中に戻せる（区切り直し）。外したチェックと書き換え、承認はすべて元に戻る</li>
         </ul></li>
       <li class="step" data-jump="multi" data-st="multi"><div class="sh"><span class="no">3</span>確認中が複数あるとき</div>
         <ul>
@@ -620,11 +620,13 @@ function publish(b){
   if(st.editing&&byId(st.editing).bid===b.id) st.editing=null;
 }
 function schedule(b,t){ b.st='sched'; b.pubRsv=t; }
-// キャンセル：確認中のブロックを収録中に戻す（いちばん新しいブロックだけ）。チェックと書き換えは残す
+// キャンセル：確認中のブロックを収録中に戻す（いちばん新しいブロックだけ）。外したチェック・書き換え・承認も元に戻す
 const isNewest=b=>{const a=sortedB(); return a[a.length-1]===b;};
 function reopen(b){
   if(!b||b.st!=='review'||!isNewest(b)) return;
-  postsOf(b).forEach(p=>p.bid=null); st.batches=st.batches.filter(x=>x!==b);
+  postsOf(b).forEach(p=>{p.bid=null; p.del=false; p.text=p.orig; p.edited=false; p.ap=[];});
+  if(st.editing&&!byId(st.editing).bid) st.editing=null;
+  st.batches=st.batches.filter(x=>x!==b);
 }
 // 公開の順番チェック：古いブロックより先に新しいブロックが公開されるならエラー（t=null は今すぐ公開）
 function orderErr(b,t=null){
