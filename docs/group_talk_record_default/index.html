@@ -816,7 +816,7 @@ function blocks(row,mgr=false){
     out.push(`<div class="sess s-${b.st}" id="blk-${b.id}"><div class="bhd"><div class="shd"><span>${rng(b)}</span>${mgr&&b.by?byTag(b):''}${cnt}</div></div>${ps.map(p=>isUnsent(p)?`<div class="unsent">${row(p)}</div>`:row(p)).join('')}${blockFoot(b,mgr)}</div>`);
   });
   const op=openPosts();
-  if(op.length) out.push(`<div class="sess s-open"><div class="bhd"><div class="shd"><span>${hms(op[0].t)}〜</span><span class="bcnt">${op.filter(p=>!p.del).length}件</span></div></div>${op.map(row).join('')}<div class="shd sft">${tagOf(null)}</div></div>`);
+  if(op.length) out.push(`<div class="sess s-open"><div class="bhd"><div class="shd"><span>${hms(op[0].t)}〜</span><span class="bcnt">${op.filter(p=>!p.del).length}件</span></div></div>${op.map(row).join('')}<div class="shd sft">${tagOf(null)}${mgr?`<button class="nrbtn sbtn pri" data-act="cutall" title="ここまでを審査に回す">公開</button>`:''}</div></div>`);
   return out.join('')||'<div class="empty">まだ投稿はありません</div>';
 }
 function artistRow(k){
