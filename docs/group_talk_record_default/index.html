@@ -376,6 +376,11 @@ h2{font-size:16px;font-weight:700;margin:0}
 .dt.live{color:#2f8a39}
 .pvcd{color:#ffd84d!important;font-weight:600}
 .bplink{margin:10px 0 0;font-size:13px;font-weight:600}
+.ptabs{display:inline-flex;border-radius:10px;box-shadow:inset 0 0 0 1px #d6d6db;overflow:hidden;flex:none;background:#fff}
+.ptab{all:unset;cursor:pointer;padding:6px 12px;font-size:12px;font-weight:600;color:#5a5a5f;white-space:nowrap}
+.ptab:hover{background:#f2f2f4}
+.ptab[aria-pressed=true]{background:#191919;color:#fff}
+.ptab:focus-visible{outline:2px solid #2f62c9;outline-offset:-2px}
 .bplink a{color:#2f62c9}
 .modal.full{padding:0;background:none;display:block}
 .pvfull{position:absolute;inset:0;display:flex;flex-direction:column;border-radius:46px;overflow:hidden;background:#101010;color:#fff;font-family:var(--f-body);font-size:15px;line-height:1.6;text-align:left}
@@ -441,6 +446,7 @@ h2{font-size:16px;font-weight:700;margin:0}
   <div class="main">
     <div class="bar">
       <h1>グループトーク 収録デフォルト</h1>
+      <span class="ptabs" role="group" aria-label="パターン"><button class="ptab" data-pat="std" aria-pressed="true">マネ2人・アーティスト2人</button><button class="ptab" data-pat="p3" aria-pressed="false">マネ3人・アーティスト3人</button></span>
       <span class="clock" id="clock">20:00:00</span>
       <span class="phase" id="phase">収録中</span>
       <button class="btn" id="bPause">一時停止</button>
@@ -458,7 +464,7 @@ h2{font-size:16px;font-weight:700;margin:0}
       <p>アーティストはいつでも自由に話せます。投稿はすぐにはファンに出ず、「未審査」のまとまりにたまっていきます。</p>
       <p>マネは好きなタイミングで「ここまで」を区切って審査します。消すものだけ選び、必要なら書き換えて、いつ送信するか（今すぐ／送信予約）を決めます。公開すると、話した順番と間隔のままファンに流れます。</p>
       <p>区切ったあとの投稿は、次の収録中ブロックに入ります。審査中もアーティストは話し続けられ、確認中のブロックが複数あっても「ステータス」でまとめて管理できます。</p>
-      <p class="bplink"><a href="./blueprint.html">サービスブループリント（マネ3人・アーティスト3人の流れと通知）を見る ›</a></p>
+      <p class="bplink"><a href="./blueprint.html">サービスブループリント（マネ2人・アーティスト2人の流れと通知）を見る ›</a></p>
       <p class="hint">各ステップを押すと、その状態の画面まで進めて止まります。「再開」で続きから動きます。</p>
     </section>
 
@@ -486,13 +492,13 @@ h2{font-size:16px;font-weight:700;margin:0}
         </ul></li>
       <li class="step" data-jump="appr" data-st="appr"><div class="sh"><span class="no">4</span>マネ全員の承認</div>
         <ul>
-          <li>公開・送信予約は、マネ全員（このプロトでは D・E・F の3人）の承認がそろってから。左上で操作するマネを切り替えられる</li>
+          <li>公開・送信予約は、マネ全員の承認がそろってから。標準はマネD・マネEの2人で、それぞれの画面で承認する（上のタブで「マネ3人・アーティスト3人」に切り替えると、1画面で操作するマネを切り替える形）</li>
           <li>範囲を決めたマネが、そのブロックの担当。全員の承認がそろったら、担当だけが「公開」「送信予約」を押せる。ほかのマネには「マネDが公開します」と出る</li>
-          <li>承認は2種類。ブロック全体と、変更（削除・編集）のあったバブル。チェックアイコンの右に承認したマネのアイコンが3人まで重なって並び、残りは「+2」、全体は「2/3」のように小さく出る</li>
-          <li>ブロックの下は2行。1行目に状態と承認、2行目に「4件の承認依頼があります」「承認確定済み・あと3人」のような今の待ち状態と、キャンセル・承認を確定（自分が未確定のとき）・公開のボタン</li>
+          <li>承認は2種類。ブロック全体と、変更（削除・編集）のあったバブル。チェックアイコンの右に承認したマネのアイコンが3人まで重なって並び、残りは「+2」、全体は「1/2」のように小さく出る</li>
+          <li>ブロックの下は2行。1行目に状態と承認、2行目に「4件の承認依頼があります」「承認確定済み・あと1人」のような今の待ち状態と、キャンセル・承認を確定（自分が未確定のとき）・公開のボタン</li>
           <li>変更のあったバブルは、アーティスト名の横に赤いチップで「削除」「編集」と出る。変更したマネは、そのバブルを承認したことになる</li>
           <li>ブロックの上、件数の左に、最初に範囲を決めたマネを出す（例：マネDが範囲を決定）</li>
-          <li>変更のあるバブルを自分が全部承認したら、ブロック下の「承認を確定」で自分の承認を確定する。それまで「承認を確定」は押せない（左下に「4件の承認依頼があります」と出る。確定すると「承認確定済み・あと3人」）</li>
+          <li>変更のあるバブルを自分が全部承認したら、ブロック下の「承認を確定」で自分の承認を確定する。それまで「承認を確定」は押せない（左下に「4件の承認依頼があります」と出る。確定すると「承認確定済み・あと1人」）</li>
           <li>確定したあとでも「取り消す」でやり直せる。確定を取り消すと、バブルの承認も個別に取り消せる</li>
           <li>チェックの付け外しや書き換えをすると、ブロックの承認はやり直し</li>
           <li>公開予定のブロックを変えると、確認中に戻る（予約は取り消し）</li>
@@ -550,10 +556,19 @@ h2{font-size:16px;font-weight:700;margin:0}
 
 
 <script>
-const ART=['S','N','A'];
-const NAME={S:'SOTA',N:'Novel Core',A:'Aile The Shota'};
-const MGRS=['D','E','F'];
-const AV={S:'S',N:'N',A:'A',...Object.fromEntries(MGRS.map(m=>[m,m]))};
+// パターン：標準＝マネ2人（それぞれの画面）・アーティスト2人／3人＝マネ3人（1画面を切り替え）・アーティスト3人
+const PAT={
+  std:{label:'マネ2人・アーティスト2人',ART:['S','N'],MGRS:['D','E'],phones:['D','E']},
+  p3:{label:'マネ3人・アーティスト3人',ART:['S','N','A'],MGRS:['D','E','F'],phones:['D']},
+};
+let MODE=location.hash==='#p3'?'p3':'std';
+let ART=PAT[MODE].ART, MGRS=PAT[MODE].MGRS;
+const NAME={S:'SOTA',N:'Novel Core',A:'Aile The Shota',D:'マネD',E:'マネE',F:'マネF'};
+const AV={S:'S',N:'N',A:'A',D:'D',E:'E',F:'F'};
+// シナリオの発言者：アーティストが2人のときは A の発言を N が話す
+const who=k=>ART.includes(k)?k:'N';
+// マネごとの画面の状態（開いているシート・ダイアログ・編集中）。st.me のマネの分を st.sheet などで読み書きする
+const UIK=['sheet','dlg','editing','draft0'];
 const DATE='2026/11/18', DATEJ='2026年11月18日';
 const T0=72000;
 const $=id=>document.getElementById(id);
@@ -566,8 +581,11 @@ const ceilMin=t=>Math.ceil(t/60)*60;
 
 let st=null;
 function fresh(){
-  return {now:T0,run:true,posts:[],batches:[],rep:{S:null,N:null,A:null},editing:null,draft0:'',sheet:null,dlg:null,
-    scn:false,done:new Set(),ref:{},seq:0,bseq:0,view:{},me:'D'};
+  const o={now:T0,run:true,posts:[],batches:[],rep:{S:null,N:null,A:null},
+    scn:false,done:new Set(),ref:{},seq:0,bseq:0,view:{},me:'D',
+    ui:Object.fromEntries(['D','E','F'].map(m=>[m,{sheet:null,dlg:null,editing:null,draft0:''}]))};
+  UIK.forEach(k=>Object.defineProperty(o,k,{get(){return o.ui[o.me][k]},set(v){o.ui[o.me][k]=v},enumerable:true}));
+  return o;
 }
 const byId=id=>st.posts.find(p=>p.id===id);
 const bById=id=>st.batches.find(b=>b.id===id);
@@ -677,7 +695,7 @@ function blockFoot(b,mgr){
 }
 function confirmDlg(){
   const d=st.dlg; if(!d||d.kind!=='pub') return; const b=bById(d.bid); if(!b||!approved(b)) return;
-  const v=($('pt')&&$('pt').value)||d.p0; const [h,m]=v.split(':').map(Number); if(isNaN(h)||isNaN(m)) return;
+  const v=($('pt-'+st.me)&&$('pt-'+st.me).value)||d.p0; const [h,m]=v.split(':').map(Number); if(isNaN(h)||isNaN(m)) return;
   let t=h*3600+m*60; while(t<=st.now) t+=86400;
   const e=orderErr(b,t); if(e){st.dlg=e;return}
   st.dlg={kind:'pv',bid:b.id,t};
@@ -687,11 +705,11 @@ function confirmDlg(){
 const SCN=[
   {at:2,f:()=>post('S','みんな今日のフェスおつかれさま！')},
   {at:8,f:()=>post('N','おつかれ〜！めっちゃ楽しかった')},
-  {at:14,f:()=>st.ref.goose=post('A','2曲目のとこ、客席の声で鳥肌立った')},
+  {at:14,f:()=>st.ref.goose=post(who('A'),'2曲目のとこ、客席の声で鳥肌立った')},
   {at:20,f:()=>post('S','あそこ練習した甲斐あった😂',st.ref.goose?.id)},
   {at:28,f:()=>st.ref.leak=post('N','ちなみに来月の新曲、タイトル「〇〇」でいくらしい')},
   {at:34,f:()=>post('S','それまだ言っちゃダメなやつ笑',st.ref.leak?.id)},
-  {at:40,f:()=>st.ref.typo=post('A','みんな最後までみてくれてありがと！！')},
+  {at:40,f:()=>st.ref.typo=post(who('A'),'みんな最後までみてくれてありがと！！')},
   {at:46,f:()=>{ st.sheet={kind:'list'}; }},
   {at:48,f:()=>{ cut(); }},
   {at:50,f:()=>{ st.sheet=null; }},
@@ -709,11 +727,12 @@ const SCN=[
   {at:68,f:()=>{ st.sheet={kind:'list'}; }},
   {at:70,f:()=>{ cut(null,'E'); }},
   // マネ2人の承認
-  {at:72,f:()=>'EF'.split('').forEach(m=>editedOf(st.batches[0]).forEach(p=>approveP(m,p)))},
-  {at:74,f:()=>'DE'.split('').forEach(m=>approveB(m,st.batches[0]))},
-  {at:75,f:()=>'F'.split('').forEach(m=>approveB(m,st.batches[0]))},
-  {at:77,f:()=>'DE'.split('').forEach(m=>approveB(m,st.batches[1]))},
-  {at:79,f:()=>'F'.split('').forEach(m=>approveB(m,st.batches[1]))},
+  // マネDのほかの人が変更を承認 → Dが確定 → 残りが確定（2つ目のブロックも同じ）
+  {at:72,f:()=>MGRS.slice(1).forEach(m=>editedOf(st.batches[0]).forEach(p=>approveP(m,p)))},
+  {at:74,f:()=>approveB('D',st.batches[0])},
+  {at:75,f:()=>MGRS.slice(1).forEach(m=>approveB(m,st.batches[0]))},
+  {at:77,f:()=>approveB('D',st.batches[1])},
+  {at:79,f:()=>MGRS.slice(1).forEach(m=>approveB(m,st.batches[1]))},
   {at:80,f:()=>{ st.dlg={kind:'pub',bid:st.batches[0].id,p0:'20:03'}; }},
   {at:82,f:()=>confirmDlg()},
   {at:85,f:()=>pvOk()},
@@ -728,9 +747,11 @@ const SCN_P=[
 ];
 function runScn(){
   if(!st.scn) return;
+  const me=st.me; st.me='D';
   SCN.forEach((s,i)=>{ if(!st.done.has('a'+i)&&st.now-T0>=s.at){st.done.add('a'+i);s.f()} });
   const b1=st.batches[0];
   if(b1&&b1.pubAt!=null) SCN_P.forEach((s,i)=>{ if(!st.done.has('p'+i)&&st.now-b1.pubAt>=s.at){st.done.add('p'+i);s.f()} });
+  st.me=me;
 }
 function advance(dt){
   const target=st.now+dt;
@@ -894,8 +915,8 @@ function pubDialog(){
   return `<div class="sheet" role="dialog" aria-label="送信予約"><h4>送信予約</h4>
     <div class="note">${rng(bById(d.bid))} のブロックを、指定した時刻にファンへ公開します。公開まではチェックの付け外し・書き換えができ、予約の変更・取り消しもできます。</div>
     <div class="lbl">公開日時</div>
-    <div class="dtrow"><span class="dbox">${DATEJ}</span><input type="time" id="pt" class="tin" value="${d.p0}" aria-label="公開時刻"></div>
-    <div class="lastp" id="lastp">${lastLine(bById(d.bid),d.p0)}</div>
+    <div class="dtrow"><span class="dbox">${DATEJ}</span><input type="time" id="pt-${st.me}" data-m="${st.me}" class="tin" value="${d.p0}" aria-label="公開時刻"></div>
+    <div class="lastp" id="lastp-${st.me}">${lastLine(bById(d.bid),d.p0)}</div>
     <button class="ab dk wide" data-act="dok">予約する</button><button class="cancel" data-act="dcancel">キャンセル</button></div>`;
 }
 // 公開プレビュー：ファンの画面を模して全画面で出す。各投稿がファンに流れる時刻つき
@@ -904,7 +925,7 @@ function pvDialog(){
   const msgs=v.map(p=>fanMsg(p,s0+p.t-v0,true)).join('');
   return `<div class="pvfull fan" role="dialog" aria-label="公開プレビュー">
     <div class="fsbar">9:41</div>
-    <div class="fhead"><button class="fback pvx" data-act="pvback" aria-label="戻る">‹</button><span class="ftitle">フェス楽屋トーク（3）</span><span class="pvbadge">プレビュー</span></div>
+    <div class="fhead"><button class="fback pvx" data-act="pvback" aria-label="戻る">‹</button><span class="ftitle">フェス楽屋トーク（${ART.length}）</span><span class="pvbadge">プレビュー</span></div>
     <div class="pvinfo"><b>${d.t==null?'今すぐ公開':`${DATEJ} ${hm(d.t)} に送信予約`}</b><span>${v.length}件を、話した間隔のままファンに流します${d.t==null?'（いま押した場合の時刻）':''}${off?`。公開しない ${off}件は流れません`:''}</span>${d.t==null&&v.length?`<span class="pvcd">公開すると1件目はすぐ、最後の投稿は約${dur(v[v.length-1].t-v0)}後（${hms(s0+v[v.length-1].t-v0)}）に出ます</span>`:''}</div>
     <div class="feed"><div class="fdate">${DATEJ}</div>${msgs}</div>
     <div class="pvbar"><div class="pvwarn">話した間隔のまま流れます。出演情報などのお知らせと時間がかぶらないか確認してください。</div>
@@ -916,7 +937,7 @@ function mgrModal(){
   if(!st.editing) return '';
   const p=byId(st.editing);
   return `<div class="sheet" role="dialog" aria-label="投稿を書き換える"><h4>投稿を書き換える</h4><span class="av ${p.author}">${AV[p.author]}</span><div class="who">${NAME[p.author]}</div>
-    <textarea id="ed" aria-label="書き換え後の本文">${esc(st.draft0)}</textarea>
+    <textarea id="ed-${st.me}" aria-label="書き換え後の本文">${esc(st.draft0)}</textarea>
     <div class="note">元の投稿：${esc(p.orig)}<br>${hms(p.t)} の投稿</div>
     <button class="ab dk wide" data-act="save" data-id="${p.id}">保存</button><button class="cancel" data-act="cancel">キャンセル</button></div>`;
 }
@@ -958,12 +979,12 @@ function roomList(k){
     <div class="rbody">${grp}${solo}</div>`;
 }
 function navRight(k){
-  if(k!=='D') return '';
+  if(!MGRS.includes(k)) return '';
   return `<button class="nrbtn" data-act="rmore">ステータス</button>`;
 }
 function statusBar(k){
   const rv=st.batches.filter(b=>b.st==='review'), sc=st.batches.filter(b=>b.st==='sched'), n=openPosts().length;
-  if(k==='D'){
+  if(MGRS.includes(k)){
     const parts=[n?`<span class="dt open">未審査 ${n}件</span>`:'',rv.length?`<span class="dt review">確認中 ${rv.length}</span>`:'',sc.length?`<span class="dt sched">公開予定 ${sc.length}</span>`:''].filter(Boolean);
     return parts.length?`<div class="l">${parts.join('')}</div>`:'';
   }
@@ -994,10 +1015,17 @@ function render(){
     $('rp-'+k).hidden=!r;
     const rl=$('rl-'+k), on=st.view[k]==='list'; rl.hidden=!on; if(on) paint('rl-'+k,roomList(k),false);
   });
-  ['D',...ART].forEach(k=>{ paint('nr-'+k,navRight(k),false); paint('rb-'+k,statusBar(k),false); $('rb-'+k).className='recbn'; });
+  ART.forEach(k=>{ paint('nr-'+k,navRight(k),false); paint('rb-'+k,statusBar(k),false); $('rb-'+k).className='recbn'; });
   document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x.dataset.m===st.me));
-  paint('feed-D',blocks(mgrRow,true),false);
-  paint('modal-D',mgrModal(),false); $('modal-D').className='modal'+(st.dlg&&st.dlg.kind==='pv'?' full':st.sheet&&!st.dlg?' bottom':'');
+  // マネの画面：標準は D・E それぞれ、3人パターンは1画面で操作するマネを切り替え
+  const me=st.me;
+  PAT[MODE].phones.forEach(ph=>{
+    if(MODE==='std') st.me=ph;
+    paint('nr-'+ph,navRight(st.me),false); paint('rb-'+ph,statusBar(st.me),false); $('rb-'+ph).className='recbn';
+    paint('feed-'+ph,blocks(mgrRow,true),false);
+    paint('modal-'+ph,mgrModal(),false); $('modal-'+ph).className='modal'+(st.dlg&&st.dlg.kind==='pv'?' full':st.sheet&&!st.dlg?' bottom':'');
+  });
+  st.me=me;
   paint('feed-F',fanFeed());
   const cur=curStep();
   if(render.cur!==cur){ render.cur=cur;
@@ -1020,16 +1048,16 @@ const JUMP={
 function jump(k){
   reset(true);
   for(let i=0;i<20000&&!JUMP[k]();i++) advance(0.5);
-  st.run=false; st.editing=null;
+  st.run=false; st.me='D'; MGRS.forEach(m=>{st.ui[m].editing=null; if(k!=='multi'){st.ui[m].sheet=null; st.ui[m].dlg=null;}});
   if(k==='multi'){ st.sheet={kind:'list'}; } else { st.sheet=null; st.dlg=null; }
   if(k==='rooms') st.view={S:'list'};
   for(const c in cache) delete cache[c];
   render();
-  ['D',...ART,'F'].forEach(x=>{const f=$('feed-'+x); if(f) f.scrollTop=f.scrollHeight});
+  [...PAT[MODE].phones,...ART,'F'].forEach(x=>{const f=$('feed-'+x); if(f) f.scrollTop=f.scrollHeight});
 }
 
 /* ---- 組み立て ---- */
-const navTop=(title,id)=>`<div class="nav"><div class="sbar"><span>9:41</span>${ic('right',77,13)}</div><div class="navc">${id==='D'?ic('back',28,28):`<button class="bk" data-act="tolist" data-k="${id}" aria-label="トークルーム一覧へ">${ic('back',28,28)}</button>`}<b>${title}</b><span class="nr" id="nr-${id}"></span></div></div><div class="recbn" id="rb-${id}"></div>`;
+const navTop=(title,id)=>`<div class="nav"><div class="sbar"><span>9:41</span>${ic('right',77,13)}</div><div class="navc">${MGRS.includes(id)?ic('back',28,28):`<button class="bk" data-act="tolist" data-k="${id}" aria-label="トークルーム一覧へ">${ic('back',28,28)}</button>`}<b>${title}</b><span class="nr" id="nr-${id}"></span></div></div><div class="recbn" id="rb-${id}"></div>`;
 function buildStage(){
   const art=k=>`<div class="col"><div class="cap"><span class="dot" style="background:var(--${k})"></span>${NAME[k]}<small>B with U Manager</small></div>
     <div class="phone">${navTop('フェス楽屋トーク',k)}<div class="feed" id="feed-${k}"></div>
@@ -1037,12 +1065,13 @@ function buildStage(){
         <div class="tab"><div class="pillbar asbar"><div class="l"><span class="av ${k}">${AV[k]}</span><span>${NAME[k]} として投稿します</span></div></div><div class="replying" id="rp-${k}" hidden></div>
           <div class="crow">${ic('img',24,24,'ic')}${ic('mic',24,24,'ic')}<input id="in-${k}" data-k="${k}" aria-label="${NAME[k]}のメッセージ"><button class="send" data-act="send" data-k="${k}" aria-label="送信">${ic('send')}</button></div>
           <div class="home"></div></div></div><div class="rlist" id="rl-${k}" hidden></div></div></div>`;
-  $('stage').innerHTML=`<div class="col"><div class="cap"><span class="dot" style="background:var(--mgr)"></span>審査マネ<span class="seg">${MGRS.map(m=>`<button data-act="me" data-m="${m}">${m}</button>`).join('')}</span><small>B with U Manager</small></div>
-    <div class="phone">${navTop('フェス楽屋トーク','D')}<div class="feed" id="feed-D"></div>
+  const mgr=ph=>`<div class="col" data-mgr="${ph}"><div class="cap"><span class="dot" style="background:var(--mgr)"></span>${MODE==='std'?`審査${NAME[ph]}`:`審査マネ<span class="seg">${MGRS.map(m=>`<button data-act="me" data-m="${m}">${m}</button>`).join('')}</span>`}<small>B with U Manager</small></div>
+    <div class="phone">${navTop('フェス楽屋トーク',ph)}<div class="feed" id="feed-${ph}"></div>
       <div class="foot"><div class="tab"><div class="home"></div></div></div>
-      <div class="modal" id="modal-D"></div></div></div>`+ART.map(art).join('')+
+      <div class="modal" id="modal-${ph}"></div></div></div>`;
+  $('stage').innerHTML=PAT[MODE].phones.map(mgr).join('')+ART.map(art).join('')+
    `<div class="col"><div class="cap"><span class="dot" style="background:#232323"></span>ファン<small>B with U App</small></div>
-    <div class="phone fan"><div class="fsbar">9:41</div><div class="fhead"><span class="fback" aria-hidden="true">‹</span><span class="ftitle">フェス楽屋トーク（3）</span><span></span></div>
+    <div class="phone fan"><div class="fsbar">9:41</div><div class="fhead"><span class="fback" aria-hidden="true">‹</span><span class="ftitle">フェス楽屋トーク（${ART.length}）</span><span></span></div>
       <div class="feed" id="feed-F"></div></div></div>`;
 }
 function fit(){
@@ -1060,7 +1089,9 @@ function reset(scn=false){
 
 document.addEventListener('click',e=>{
   const jb=e.target.closest('[data-jump]'); if(jb){jump(jb.dataset.jump);return}
+  const pt=e.target.closest('[data-pat]'); if(pt){ setPat(pt.dataset.pat); return; }
   const b=e.target.closest('[data-act]'); if(!b) return;
+  const mp=e.target.closest('[data-mgr]'); if(mp&&MODE==='std') st.me=mp.dataset.mgr;
   const k=b.dataset.k, id=+b.dataset.id;
   switch(b.dataset.act){
     case 'reply': st.rep[k]=id; $('in-'+k).focus(); break;
@@ -1083,7 +1114,7 @@ document.addEventListener('click',e=>{
     case 'tolist': st.view[k]='list'; break;
     case 'toroom': st.view[k]='room'; break;
     case 'cutto': st.sheet=null; cut(id); break;
-    case 'goblk': { st.sheet=null; render(); const el=$('blk-'+b.dataset.b); if(el) el.scrollIntoView({block:'start',behavior:'smooth'}); } return;
+    case 'goblk': { st.sheet=null; render(); const el=(mp||document).querySelector('[id="blk-'+b.dataset.b+'"]'); if(el) el.scrollIntoView({block:'start',behavior:'smooth'}); } return;
     case 'pubrsvopen': { if(st.sheet&&st.sheet.kind==='blk') st.sheet=null; const x=bById(+b.dataset.b); st.dlg={kind:'pub',bid:x.id,p0:x.pubRsv?hm(x.pubRsv):hm(ceilMin(Math.max(st.now+60,(prevEnd(x)??0)+1)))}; } break;
     case 'pubrsvcancel': { const x=bById(+b.dataset.b); if(x){x.st='review';x.pubRsv=null;} } break;
     case 'dok': confirmDlg(); break;
@@ -1091,14 +1122,14 @@ document.addEventListener('click',e=>{
     case 'pub': tryPublish(bById(+b.dataset.b)); if(st.sheet&&st.sheet.kind==='blk') st.sheet=null; break;
     case 'del': st.sheet=null; toggleDel(id); break;
     case 'delrep': st.sheet=null; delReplies(id); break;
-    case 'edit': st.sheet=null; st.editing=id; st.draft0=byId(id).text; render(); {const t=$('ed'); if(t){t.focus();t.selectionStart=t.selectionEnd=t.value.length}} return;
-    case 'save': saveEdit(id,$('ed').value); break;
+    case 'edit': st.sheet=null; st.editing=id; st.draft0=byId(id).text; render(); {const t=$('ed-'+st.me); if(t){t.focus();t.selectionStart=t.selectionEnd=t.value.length}} return;
+    case 'save': saveEdit(id,$('ed-'+st.me).value); break;
     case 'cancel': st.editing=null; break;
   }
   render();
 });
 document.addEventListener('input',e=>{
-  if(e.target.id==='pt'&&st.dlg&&st.dlg.kind==='pub'){ const el=$('lastp'); if(el) el.innerHTML=lastLine(bById(st.dlg.bid),e.target.value); }
+  if(e.target.id&&e.target.id.startsWith('pt-')){ const me=st.me; st.me=e.target.dataset.m; if(st.dlg&&st.dlg.kind==='pub'){ const el=$('lastp-'+st.me); if(el) el.innerHTML=lastLine(bById(st.dlg.bid),e.target.value); } st.me=me; }
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&!e.isComposing&&e.target.matches('.crow input')){e.preventDefault();sendFrom(e.target.dataset.k);render()}
@@ -1108,6 +1139,15 @@ function sendFrom(k){
   if(p){i.value='';st.rep[k]=null}
 }
 
+// パターンの切り替え（画面を組み直して最初から）
+function setPat(m){
+  if(m===MODE) return;
+  MODE=m; ART=PAT[m].ART; MGRS=PAT[m].MGRS;
+  try{ history.replaceState(null,'',m==='p3'?'#p3':location.pathname+location.search); }catch(e){}
+  document.querySelectorAll('.ptab').forEach(x=>x.setAttribute('aria-pressed',x.dataset.pat===m));
+  render.cur=null; buildStage(); fit(); reset(true); st.run=false; render();
+}
+document.querySelectorAll('.ptab').forEach(x=>x.setAttribute('aria-pressed',x.dataset.pat===MODE));
 $('bPause').onclick=()=>{st.run=!st.run;render()};
 $('bReset').onclick=()=>reset();
 $('bScn').onclick=()=>reset(true);
