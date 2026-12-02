@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>収録デフォルト ブループリント</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a service blueprint for the client meeting
+   IDEA the product's own status colours (収録中 pink / 確認中 yellow / 公開予定 blue / 公開中 green / 公開済み gray) become the phase columns
+   PICTURE the blueprint grid itself: 7 phases x 6 lanes, with interaction / visibility / internal lines
+   COLOUR white ground, ink #191919, status tints as column fields, red only for notifications
+   TYPE Noto Sans JP 700 + 400
+   LAYOUT title and one-line summary, then the full-width blueprint (scrolls sideways under 1180px), then notification table, exceptions, open questions */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#191919,#ececf0);--sub:light-dark(#5a5a5f,#a4a4ab);--line:light-dark(#e4e4e8,#2c2c31);--card:light-dark(#ffffff,#1c1c20);
+--open:light-dark(#fdebee,#3a1d23);--rev:light-dark(#fdf3d8,#3a3019);--sch:light-dark(#e7eefb,#1b2740);--live:light-dark(#e3f4e6,#17301c);--pub:light-dark(#ececf0,#26262b);
+--openk:#e5243b;--revk:#c07a00;--schk:#2f62c9;--livek:#2f8a39;--pubk:#8a8a8e;--ntf:#ff3e55;--ntfbg:light-dark(#fff0f2,#3a1a20)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1400px;margin:0 auto}
+a{color:var(--schk)}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding-bottom:0}
+h1{font-size:clamp(28px,3.6vw,42px);line-height:1.15;letter-spacing:-.02em;margin:0;font-weight:700}
+.lead{margin:10px 0 0;max-width:62em;color:var(--sub)}
+.back{font-size:14px;white-space:nowrap}
+.cast{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px;font-size:13px;color:var(--sub)}
+.cast b{color:var(--ink);font-weight:500}
+.av{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;color:#fff;font-size:10px;font-weight:700;vertical-align:-4px;margin-right:4px}
+.av.S{background:#6a5cff}.av.N{background:#2c8a7a}.av.A{background:#c4642f}.av.D{background:#f0a43a}.av.E{background:#7a5cff}.av.F{background:#2f9e8f}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hint{font-size:13px;color:var(--sub);margin:12px 0 8px}
+.bp{display:grid;grid-template-columns:150px repeat(7,minmax(150px,1fr));min-width:1220px;font-size:13px;line-height:1.5}
+.ph{padding:10px 10px 12px;border-radius:10px 10px 0 0;font-weight:700;font-size:14px;line-height:1.35}
+.ph small{display:block;font-weight:500;font-size:12px;margin-top:2px}
+.ph i{font-style:normal;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.c-open{background:var(--open)}.c-rev{background:var(--rev)}.c-sch{background:var(--sch)}.c-live{background:var(--live)}.c-pub{background:var(--pub)}
+.k-open{background:var(--openk)}.k-rev{background:var(--revk)}.k-sch{background:var(--schk)}.k-live{background:var(--livek)}.k-pub{background:var(--pubk)}
+.lane{padding:12px 10px;font-weight:700;font-size:13px;border-top:1px solid var(--line);position:sticky;left:0;background:var(--bg);z-index:1}
+.lane small{display:block;font-weight:400;color:var(--sub);font-size:12px;margin-top:2px}
+.cell{padding:8px 6px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.cell.c-open,.cell.c-rev,.cell.c-sch,.cell.c-live,.cell.c-pub{background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.col-open{background:color-mix(in srgb,var(--open) 45%,var(--bg))}.col-rev{background:color-mix(in srgb,var(--rev) 45%,var(--bg))}.col-sch{background:color-mix(in srgb,var(--sch) 45%,var(--bg))}.col-live{background:color-mix(in srgb,var(--live) 45%,var(--bg))}.col-pub{background:color-mix(in srgb,var(--pub) 45%,var(--bg))}
+.k{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+.k b{font-weight:700}
+.k.none{background:none;border:none;color:var(--sub);padding:2px 4px}
+.k.n{background:var(--ntfbg);border-color:color-mix(in srgb,var(--ntf) 35%,transparent)}
+.k.n .id{display:inline-block;background:var(--ntf);color:#fff;font-size:11px;font-weight:700;border-radius:5px;padding:0 5px;margin-right:4px}
+.k .to{display:block;color:var(--sub);font-size:12px;margin-top:2px}
+.k .ui{display:block;margin-top:4px;font-size:12px;color:var(--sub)}
+.sep{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:11px;color:var(--sub);padding:4px 0;position:relative}
+.sep::before{content:"";flex:none;width:150px}
+.sep span{white-space:nowrap;position:sticky;left:10px;background:var(--bg);padding:0 6px;border-radius:4px}
+.sep::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1.5px dashed var(--sub);z-index:-1;opacity:.6}
+.sep.vis::after{border-top-style:solid}
+.shot{all:unset;cursor:zoom-in;display:flex;flex-direction:column;gap:3px;margin-top:2px;align-self:flex-start}
+.shot img{display:block;width:96px;height:auto;border-radius:12px;border:1px solid var(--line);background:#fff}
+.shot span{font-size:11px;line-height:1.35;color:var(--sub);max-width:130px}
+.shot:hover img,.shot:focus-visible img{outline:2px solid var(--schk);outline-offset:1px}
+.k .shot{margin-top:8px}
+.lb{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:24px;cursor:zoom-out}
+.lb[hidden]{display:none}
+.lb figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.lb img{max-height:min(80vh,640px);width:auto;border-radius:22px;background:#fff}
+.lb p{margin:0;color:#fff;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--sub);margin-top:12px}
+.legend .k{display:inline-block;padding:0 8px;font-size:12px}
+h2{font-size:24px;line-height:1.3;letter-spacing:-.01em;margin:0 0 6px}
+.sec p.d{margin:0 0 16px;color:var(--sub);max-width:62em}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-top:1px solid var(--line)}
+th{font-size:12px;color:var(--sub);font-weight:500;border-top:none;white-space:nowrap}
+td.id{white-space:nowrap}
+td.id span{background:var(--ntf);color:#fff;font-size:12px;font-weight:700;border-radius:5px;padding:1px 6px}
+td.msg{color:var(--sub)}
+.tag{display:inline-block;font-size:11px;border-radius:5px;padding:0 6px;border:1px solid var(--line);color:var(--sub);white-space:nowrap;margin:1px 2px 1px 0}
+.tag.push{border-color:var(--ntf);color:var(--ntf)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.ex{display:grid;gap:10px}
+.ex div{border-top:1px solid var(--line);padding-top:10px}
+.ex b{display:block}
+.ex span{color:var(--sub);font-size:15px}
+ol.q{margin:0;padding-left:1.3em}
+ol.q li{margin-bottom:8px}
+ol.q small{display:block;color:var(--sub);font-size:14px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:7px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:none;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--sub);flex:none;font-size:12px}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap" style="width:100%">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;align-items:flex-end">
+    <div>
+      <h1>グループトーク収録デフォルト<br>サービスブループリント</h1>
+      <p class="lead">アーティスト3人が話してから、マネ3人の審査・承認を経てファンに届くまでを、人ごとの動きと通知、裏側の仕組みに分けて並べました。担当マネ（範囲を決めた人）だけが公開でき、通知は赤いカードです。</p>
+    </div>
+    <a class="back" href="./index.html">‹ プロトタイプに戻る</a>
+  </div>
+  <div class="cast">
+    <span><b>アーティスト</b>　<span class="av S">S</span>SOTA　<span class="av N">N</span>Novel Core　<span class="av A">A</span>Aile The Shota</span>
+    <span><b>マネ</b>　<span class="av D">D</span>マネD（担当：範囲を決めて公開する）　<span class="av E">E</span>マネE　<span class="av F">F</span>マネF（承認する）</span>
+  </div>
+</div></header>
+
+<section class="band" style="padding-top:20px"><div class="wrap">
+  <p class="hint">7つの段階を左から右へ。狭い画面では横にスクロールできます。</p>
+  <div class="scroll"><div class="bp" id="bp"></div></div>
+  <div class="legend"><span><span class="k">白いカード</span> 人の行動・画面</span><span><span class="k n">赤いカード</span> 通知（N1〜N12、下の一覧と対応）</span><span>小さな画面はプロトのスクリーンショット（押すと拡大）</span><span>点線＝やり取りの線（ファンとそれ以外）　実線＝見える範囲の線（下は裏側の仕組み）</span></div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+  <h2>通知は12種類。審査の開始と承認の変化はプッシュで知らせる</h2>
+  <p class="d">ファンへの通知は今のトーク通知のままで、公開が始まったときだけ届きます。アーティストには、マネの削除・編集は知らせません（赤いチップで見えるだけ）。</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>いつ</th><th>だれに</th><th>経路</th><th>文面の例</th></tr></thead><tbody id="nt"></tbody></table></div>
+</div></section>
+
+<section class="band sec"><div class="wrap two">
+  <div>
+    <h2>例外の流れも、どこからでも戻れるようにする</h2>
+    <p class="d">一度決めた範囲や承認は取り消せます。戻したときに誰へ知らせるかも決めておきます。</p>
+    <div class="ex" id="ex"></div>
+  </div>
+  <div>
+    <h2>決めたいこと</h2>
+    <p class="d">設計として必要ですが、運用で決める部分です。</p>
+    <ol class="q" id="q"></ol>
+  </div>
+</div></section>
+
+<div id="lb" class="lb" hidden role="dialog" aria-label="スクリーンショット"><figure><img alt=""><p></p></figure></div>
+<script>
+{
+const P=[
+  ['open','収録','アーティストが話す'],
+  ['open','範囲を決める','審査の開始'],
+  ['rev','審査','チェック・編集'],
+  ['rev','承認','3人の承認がそろう'],
+  ['sch','公開の準備','プレビュー・送信予約'],
+  ['live','公開・送信中','1件ずつファンへ'],
+  ['pub','公開済み','次のブロックへ'],
+];
+// 小さなスクリーンショット（押すと大きく表示）
+const S=(f,c)=>`<button class="shot" data-src="bp_img/${f}.png" data-cap="${c}" aria-label="${c}を拡大"><img src="bp_img/${f}.png" alt="${c}" loading="lazy" width="253" height="530"><span>${c}</span></button>`;
+const PN={open:'収録中',rev:'確認中',sch:'公開予定',live:'公開中',pub:'公開済み'};
+// [lane名, 補足, 7段階ぶんのカード]  カード: 文字列 / {n:'N2',t,to} / null
+const L=[
+ ['ファン','B with U App',[
+  '何も届かない。トークは非公開のまま',null,null,null,
+  '予約中も見えない',
+  [{n:'—',t:'いつものトーク通知「SOTAさんたちが投稿しました」',to:'ファン全員（今の通知のまま）'},S('fan_feed','ファンの画面：話した間隔で届く')],
+  'さかのぼって読める。削除した投稿は最初から無い']],
+ ['sep','やり取りの線'],
+ ['アーティスト3人','SOTA・Novel Core・Aile',[
+  'いつでも投稿・返信できる<span class="ui">入力欄「コメントする（マネの審査後に公開）」。ブロックは薄いピンク</span>'+S('artist_talk','アーティストの画面：収録中・未審査'),
+  '区切られた分が「確認中」になる。そのまま話し続けてよい<span class="ui">続きは次のブロックに入る</span>',
+  '削除・編集は名前の横の赤いチップ「削除」「編集」で見える<span class="ui">本人への通知はしない</span>'+S('artist_review','アーティストの画面：確認中、赤いチップ'),
+  '上部に「確認中・マネが投稿を確認しています」',
+  'ブロックに「公開予定 20:03・最後の投稿 20:04:00」<span class="ui">トークルーム一覧に「投稿前 4件・20:03 に公開予定」</span>'+S('artist_rooms','トークルーム一覧の「投稿前」'),
+  '自分のバブルが「送信済み」「送信前」で分かる<span class="ui">個人の部屋でこの話題に触れてよいかが分かる</span>',
+  '「公開済み」になり、一覧の「投稿前」が消える']],
+ ['担当マネ','マネD（範囲を決めた人）',[
+  '「ステータス」で未審査の件数を見る',
+  '「ここまでを審査」か「この投稿までを審査」で区切る<span class="ui">区切った人がこのブロックの担当になる</span>'+S('mgr_range','ステータス一覧の「ここまでを審査」'),
+  '公開しない投稿のチェックを外す・書き換える<span class="ui">自分の変更は自分が承認したことになる</span>',
+  '変更バブルを承認して「承認を確定」<span class="ui">ほかの2人を待つ。「キャンセル」で区切り直せる</span>'+S('mgr_approve','承認 3/3 で「公開」が押せる'),
+  '「今すぐ公開」か「送信予約」→ 全画面プレビュー →「公開する」「予約を確定する」<span class="ui">担当だけが押せる</span>'+S('mgr_preview','ファンの画面を模したプレビュー'),
+  '送信の進み具合を見る<span class="ui">「公開中・送信済み 2/3件・次の投稿まで 12秒」</span>'+S('mgr_sending','送信前のバブルは一段薄い'),
+  '次の収録中ブロックへ']],
+ ['承認マネ','マネE・マネF',[
+  null,
+  {n:'N2',t:'承認依頼を受け取る',to:'通知から該当ブロックを開く'},
+  '必要なら外す・書き換える<span class="ui">ほかの人の承認はやり直しになる</span>',
+  '変更バブルを承認して「承認を確定」<span class="ui">確定後も「取り消す」でやり直せる</span>'+S('mgr_review','マネEの画面：変更バブルの「承認」'),
+  'プレビューは見られるが公開はしない<span class="ui">「マネDが公開します」と出る</span>',
+  '公開が始まったことを知る',
+  null]],
+ ['通知','プッシュ・アプリ内',[
+  {n:'N1',t:'未審査がたまった',to:'グループ担当のマネ全員'},
+  {n:'N2',t:'審査が始まった。承認をお願いします',to:'担当以外のマネ'},
+  {n:'N3',t:'変更で承認がやり直しになった',to:'承認済みだったマネ'},
+  [{n:'N4',t:'承認が確定した（2/3）',to:'担当マネ'},{n:'N5',t:'全員の承認がそろった。公開できます',to:'担当マネ'},{n:'N6',t:'承認が取り消された',to:'担当マネ'},{n:'N7',t:'承認待ちが続いている',to:'まだ承認していないマネ'}],
+  [{n:'N8',t:'送信予約が確定した',to:'マネ全員・アーティスト3人'},{n:'N9',t:'審査がやり直しになった（キャンセル・予約の取り消し）',to:'承認者・アーティスト'}],
+  [{n:'N10',t:'公開が始まった',to:'マネ全員・アーティスト3人'},{n:'N12',t:'前のブロックが未公開で公開できない',to:'担当マネ'}],
+  {n:'N11',t:'すべて送信した',to:'担当マネ・アーティスト（アプリ内）'}]],
+ ['sep','見える範囲の線（ここから下は利用者に見えない仕組み）','vis'],
+ ['システム','サーバー・配信',[
+  '投稿を「収録中」ブロックに保存。ファンへの配信キューには入れない',
+  'ブロックを作る（範囲・担当・作成時刻）。区切ったあとの投稿は次のブロックへ',
+  '削除・編集を記録（元の文・変更者・時刻）。変更者の承認を付け、ブロックの承認をリセット',
+  '承認の状態を持つ（ブロック n/3・変更バブル n/3）。そろうと公開できる状態にする',
+  '公開時刻を検証（前のブロックの最後の投稿より後か）。各投稿の配信時刻を計算して予約を登録',
+  '配信キューから話した間隔で1件ずつ送信し、送信済みを記録',
+  '監査ログを残す（範囲・変更・承認・公開を誰がいつしたか）']],
+];
+const card=c=>{
+  if(c==null) return '<div class="k none">—</div>';
+  if(Array.isArray(c)) return c.map(card).join('');
+  if(typeof c==='string'&&c.startsWith('<button class="shot"')) return c;
+  if(typeof c==='object') return `<div class="k n">${c.n!=='—'?`<span class="id">${c.n}</span>`:''}<b>${c.t}</b><span class="to">${c.to}</span></div>`;
+  return `<div class="k">${c}</div>`;
+};
+let h='<div></div>'+P.map(([k,t,s])=>`<div class="ph c-${k}"><i class="k-${k}"></i>${t}<small>${PN[k]}・${s}</small></div>`).join('');
+L.forEach(r=>{
+  if(r[0]==='sep'){ h+=`<div class="sep${r[2]?' '+r[2]:''}"><span>${r[1]}</span></div>`; return; }
+  h+=`<div class="lane">${r[0]}<small>${r[1]}</small></div>`+r[2].map((c,i)=>`<div class="cell col-${P[i][0]}">${card(c)}</div>`).join('');
+});
+document.getElementById('bp').innerHTML=h;
+const lb=document.getElementById('lb');
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.shot');
+  if(b){ lb.querySelector('img').src=b.dataset.src; lb.querySelector('img').alt=b.dataset.cap; lb.querySelector('p').textContent=b.dataset.cap; lb.hidden=false; return; }
+  if(e.target.closest('#lb')) lb.hidden=true;
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') lb.hidden=true; });
+
+const N=[
+ ['N1','収録中の投稿が一定時間・一定件数たまったのに、誰も区切っていない','グループ担当のマネ全員',['push'],'「フェス楽屋トーク」に未審査の投稿が12件あります'],
+ ['N2','担当マネが範囲を決めた（審査の開始）','担当以外のマネ',['push','アプリ内'],'マネDが 20:00:02〜20:00:40 の7件を審査に回しました。承認をお願いします'],
+ ['N3','承認したあとに、ほかのマネが削除・編集した','そのブロックを承認済みだったマネ',['push'],'マネEが1件を編集したため、承認がやり直しになりました'],
+ ['N4','マネが承認を確定した','担当マネ',['アプリ内'],'マネEが承認しました（2/3）'],
+ ['N5','全員の承認がそろった','担当マネ',['push'],'全員の承認がそろいました。公開・送信予約できます'],
+ ['N6','承認を取り消した','担当マネ',['アプリ内'],'マネFが承認を取り消しました（1/3）'],
+ ['N7','承認待ちが一定時間続いている','まだ承認していないマネ',['push'],'承認待ちが30分続いています（あと1人）'],
+ ['N8','送信予約を確定した','マネ全員・アーティスト3人',['push','一覧の投稿前'],'20:03 に公開予定です（最後の投稿 20:04:00）'],
+ ['N9','担当が「キャンセル」で収録中に戻した／予約を取り消した／公開予定のブロックが変更されて確認中に戻った','承認者・アーティスト3人',['アプリ内'],'審査がやり直しになりました。予約は取り消されています'],
+ ['N10','公開が始まった（今すぐ公開・予約時刻）','マネ全員・アーティスト3人',['push'],'「フェス楽屋トーク」の公開が始まりました。最後の投稿は 20:04:00 に出ます'],
+ ['N11','ブロックの投稿をすべて送信した','担当マネ・アーティスト3人',['アプリ内'],'7件の送信が終わりました'],
+ ['N12','承認はそろったが、前のブロックが未公開で公開できない','担当マネ',['アプリ内'],'前のブロック（20:00:02〜）を先に公開・送信予約してください'],
+];
+document.getElementById('nt').innerHTML=N.map(([id,w,t,c,m])=>`<tr><td class="id" data-l="ID"><span>${id}</span></td><td data-l="いつ">${w}</td><td data-l="だれに">${t}</td><td data-l="経路">${c.map(x=>`<span class="tag${x==='push'?' push':''}">${x==='push'?'プッシュ':x}</span>`).join('')}</td><td class="msg" data-l="文面">${m}</td></tr>`).join('');
+
+const E=[
+ ['範囲をやり直す','担当が確認中ブロックの「キャンセル」で収録中に戻す。外したチェックと書き換えは残るので、区切り直しても審査をやり直さなくてよい。一番新しいブロックだけ戻せる（N9）'],
+ ['承認をやり直す','確定した承認は「取り消す」で外せる。確定を外せばバブルの承認も外せる（N6）'],
+ ['承認後に中身が変わる','誰かが削除・編集すると、ブロックの承認は全員やり直し。変更した人は自分の変更を承認したことになる（N3）'],
+ ['公開予定のブロックを変える','予約は取り消され、確認中に戻る。もう一度承認とプレビューが必要（N9）'],
+ ['ブロックが複数ある','古いブロックから順に、前のブロックの最後の投稿より後にしか公開できない。前が確認中なら後ろのブロックは公開できない（N12）'],
+ ['審査中もアーティストが話す','区切ったあとの投稿は次の収録中ブロックに入り、今の審査には影響しない'],
+];
+document.getElementById('ex').innerHTML=E.map(([t,d])=>`<div><b>${t}</b><span>${d}</span></div>`).join('');
+
+const Q=[
+ ['承認が必要なマネを誰にするか','グループ担当のマネ全員か、人数で決めるか（例：3人中2人）'],
+ ['担当マネが不在のとき','ほかのマネが公開を代われるようにするか。代わる場合は担当を引き継ぐ操作が要る'],
+ ['N1・N7 の基準','何分・何件でたまった／待っていると知らせるか（例：30分または20件）'],
+ ['通知の止め方','夜間や公演中に通知を止める設定や、まとめて1通にするか'],
+ ['ソロ（審査なし）のトーク','今までどおり即時公開のままでよいか'],
+ ['FC担当者の役割','最初の範囲をFC担当者が決めてマネに回す運用にするか（今の設計では範囲を決めたマネが担当）'],
+];
+document.getElementById('q').innerHTML=Q.map(([t,d])=>`<li><b>${t}</b><small>${d}</small></li>`).join('');
+}
+</script>
+</body>
+</html>
