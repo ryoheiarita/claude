@@ -32,6 +32,27 @@ a.item:hover{background:rgba(255,255,255,.08)}
 .d{font-size:13px;color:var(--muted)}
 .tag{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--muted);white-space:nowrap}
 .item.plan{border-style:dashed;opacity:.6}
+.sch{margin-top:40px}
+.sch .note{font-size:13px;color:var(--muted);margin:0 0 12px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.5}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-weight:700;color:var(--muted);font-size:12px}
+tr:last-child td{border-bottom:0}
+td.w{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+td.ask{color:var(--muted)}
+tr.off td{color:var(--muted);opacity:.6}
+tr.key td{background:rgba(255,255,255,.07)}
+tr.key td.w{color:#fff}
+.risk{margin:14px 0 0;padding-left:1.2em;font-size:13px;color:var(--muted)}
+.risk li{margin:4px 0}
+@media (max-width:600px){
+  table,tbody,tr,td{display:block}thead{display:none}
+  tr{padding:10px 14px;border-bottom:1px solid var(--line)}tr:last-child{border-bottom:0}
+  td{padding:2px 0;border:0}td.w{font-size:15px;margin-bottom:2px}
+  td[data-l]::before{content:attr(data-l)"：";color:var(--muted)}
+  tr.key td{background:none}tr.key{background:rgba(255,255,255,.07)}
+}
 </style>
 </head>
 <body>
@@ -55,6 +76,26 @@ a.item:hover{background:rgba(255,255,255,.08)}
       <span class="tag">12/2</span>
     </a>
   </div>
+  <section class="sch">
+    <h2>スケジュール（1/20 納品・1/31 本番）</h2>
+    <p class="note">表＝来場者が見る抽選画面、裏＝スタッフが見る管理画面（残数・A賞の進み具合・履歴・在庫の手動修正・営業時間・PINロック）。1台の中で切り替える前提。</p>
+    <div class="tw"><table><thead><tr><th>週</th><th>表：抽選画面</th><th>裏：管理画面</th><th>BMSGに決めてほしいこと</th></tr></thead><tbody>
+<tr><td class="w">12/2〜12/4</td><td data-l="表">演出スタイルを決める</td><td data-l="裏">必要な機能を洗い出す</td><td class="ask" data-l="BMSG">演出スタイル</td></tr>
+<tr><td class="w">12/7〜12/11</td><td data-l="表">デザイン（色・ロゴ・景品の見せ方）</td><td data-l="裏">画面設計</td><td class="ask" data-l="BMSG">台数・機材・画面サイズ・開場時刻</td></tr>
+<tr><td class="w">12/14〜12/18</td><td data-l="表">デザイン確定・素材差し替え</td><td data-l="裏">デザイン確定、共通の抽選ロジックに着手</td><td class="ask" data-l="BMSG">デザイン承認・素材提供・事務所確認</td></tr>
+<tr><td class="w">12/21〜12/25</td><td data-l="表">演出・効果音を実装</td><td data-l="裏">在庫・ログを実装。12/25に両画面を通しで触れる版を共有</td><td class="ask" data-l="BMSG">—</td></tr>
+<tr class="off"><td class="w">12/28〜1/4</td><td data-l="表">年末年始休み</td><td data-l="裏">年末年始休み</td><td class="ask" data-l="BMSG">—</td></tr>
+<tr><td class="w">1/5〜1/8</td><td data-l="表">実機テスト</td><td data-l="裏">3,510回の連続テスト・電源断からの復帰テスト</td><td class="ask" data-l="BMSG">テスト版へのフィードバック</td></tr>
+<tr><td class="w">1/12〜1/15</td><td data-l="表">修正・最終素材</td><td data-l="裏">修正・スタッフ向け操作マニュアル</td><td class="ask" data-l="BMSG">最終確認</td></tr>
+<tr class="key"><td class="w">1/18〜1/20</td><td data-l="表">最終確認、1/20 納品</td><td data-l="裏">最終確認、1/20 納品</td><td class="ask" data-l="BMSG">—</td></tr>
+<tr><td class="w">1/21〜1/30</td><td data-l="表">予備期間・会場リハーサル（可能なら）</td><td data-l="裏">同左</td><td class="ask" data-l="BMSG">リハーサルの可否</td></tr>
+<tr class="key"><td class="w">1/31</td><td data-l="表">本番（武道館）</td><td data-l="裏">本番（武道館）</td><td class="ask" data-l="BMSG">—</td></tr>
+</tbody></table></div>
+    <ul class="risk">
+      <li>いちばん遅れやすいのは12/18のデザイン承認と素材提供。ずれると年末年始をはさんで実装が1/5以降になり、テスト期間がなくなる</li>
+      <li>裏画面を別端末・別モニターに出す場合は同期の仕組みが要り、約1週間延びる（オフライン動作も難しくなる）</li>
+    </ul>
+  </section>
 </div>
 </body>
 </html>
