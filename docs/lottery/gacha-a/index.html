@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ガチャ A案 — Ayumu Imazu LIVE 2027 at 日本武道館</title>
+<!--
+  FCブース用ガチャ（Three.js）
+  操作: Space / Enter / 外付けボタン（Space 割り当て）で回す → もう一度押すと待機画面へ
+  デモ用: 1/2/3 で次の結果を A/B/C に固定、M 音のオンオフ、D 在庫表示、F 全画面
+-->
+<style>
+:root{
+  --accent:#E3DE2B; --ink:#0A0A0A; --paper:#F2F1EC;
+  --latin:"Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --jp:"GachaJP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Noto Sans JP","Meiryo",sans-serif;
+}
+/* 和文の極太（Noto Sans JP Black、画面で使う文字だけのサブセット。OFL） */
+@font-face{font-family:GachaJP;font-weight:900;src:url(assets/NotoSansJP-Black-subset.woff2) format("woff2")}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+.siteback{position:fixed;left:16px;top:14px;z-index:5;font:500 13px/1 var(--jp);color:rgba(255,255,255,.55);text-decoration:none}
+:fullscreen .siteback{display:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+.layer{position:fixed;inset:0;pointer-events:none}
+.vignette{background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(0,0,0,.55) 100%);transition:background 1s}
+body[data-state=result] .vignette{background:radial-gradient(ellipse at 50% 46%,transparent 30%,rgba(0,0,0,.78) 100%)}
+.grain{opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+
+/* 待機画面のタイポ（武道館 KV の文字組みに合わせる） */
+.hud{color:var(--accent);transition:opacity .6s,transform .8s cubic-bezier(.2,.7,.1,1)}
+body:not([data-state=idle]) .hud{opacity:0}
+body:not([data-state=idle]) .hud.l{transform:translateX(-3vw)}
+body:not([data-state=idle]) .hud.r{transform:translateX(3vw)}
+.hud.l{position:fixed;left:4.2vw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:1.6vh}
+.hud.r{position:fixed;right:4.2vw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;text-align:right;gap:1.6vh}
+.logo{width:15vw;color:var(--accent)}
+.logo svg{width:100%;height:auto;display:block}
+.tjp{font:900 4.9vw/1 var(--jp);letter-spacing:-.03em;margin-top:1vh}
+.ten{font:900 .95vw/1 var(--latin);letter-spacing:.95em;margin-right:-.95em}
+.date{font:900 4.4vw/1 var(--latin);letter-spacing:-.02em}
+.booth{font:900 1.05vw/1 var(--latin);letter-spacing:.5em;margin-right:-.5em}
+.boothjp{font:900 1.05vw/1 var(--jp);letter-spacing:.2em;color:#fff;opacity:.85}
+.rule{width:3.2vw;height:.35vh;background:var(--accent)}
+.pdate{display:none}
+
+.press{position:fixed;left:50%;bottom:5.2vh;transform:translateX(-50%);display:flex;align-items:center;gap:1.1vw;
+  font:900 1.15vw/1 var(--latin);letter-spacing:.5em;color:var(--ink);background:var(--accent);padding:1.25vh 1.6vw 1.25vh 2.1vw;border-radius:99px;
+  box-shadow:0 0 0 0 rgba(227,222,43,.5);animation:pulse 2.2s infinite;transition:opacity .4s}
+.press kbd{font:900 .8vw/1 var(--latin);letter-spacing:.1em;border:.18vw solid var(--ink);border-radius:.4vw;padding:.5vh .7vw}
+body:not([data-state=idle]) .press{opacity:0;animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(227,222,43,.55)}70%{box-shadow:0 0 0 1.6vw rgba(227,222,43,0)}100%{box-shadow:0 0 0 0 rgba(227,222,43,0)}}
+
+/* 結果 */
+.result{position:fixed;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 5vw;opacity:0;transition:opacity .5s}
+body[data-state=result] .result{opacity:1}
+.result .rank{color:var(--accent);font:900 9vw/.9 var(--jp);letter-spacing:-.04em;transform:translateY(2vh);transition:transform .9s cubic-bezier(.2,.8,.1,1)}
+.result .name{color:#fff;font:900 2.5vw/1.2 var(--jp);margin-top:2.2vh;letter-spacing:.02em}
+.result .en{color:var(--accent);font:900 .9vw/1 var(--latin);letter-spacing:.6em;margin-top:1.6vh}
+body[data-state=result] .result .rank{transform:none}
+.result .next{align-self:flex-end;margin-bottom:6vh;color:#fff;opacity:.75;font:700 1vw/1.6 var(--jp);letter-spacing:.2em;text-align:right}
+.result .next b{font:900 1vw/1 var(--latin);letter-spacing:.4em;color:var(--accent);display:block;margin-bottom:.6vh}
+
+.flash{background:#fff;opacity:0}
+.toast{position:fixed;left:50%;top:3vh;transform:translateX(-50%);font:700 13px/1 var(--jp);color:#000;background:var(--accent);padding:8px 14px;border-radius:99px;opacity:0;transition:opacity .3s}
+.debug{position:fixed;left:12px;bottom:12px;font:12px/1.6 ui-monospace,Consolas,monospace;color:#cfcfcf;background:rgba(0,0,0,.7);padding:10px 12px;border-radius:6px;display:none;white-space:pre}
+.loading{position:fixed;inset:0;display:grid;place-items:center;background:#000;color:var(--accent);font:900 12px/1 var(--latin);letter-spacing:.6em;transition:opacity .8s}
+body.ready .loading{opacity:0}
+
+/* 縦長モニター */
+@media (max-aspect-ratio:1/1){
+  .hud.l{top:5vh;bottom:auto;left:6vw;right:6vw;align-items:flex-start}
+  .hud.r{display:none}.pdate{display:block;margin-top:1vh}
+  .logo{width:34vw}.tjp{font-size:10vw}.ten{font-size:2vw}.date{font-size:9vw}.booth,.boothjp{font-size:2.2vw}
+  .press{font-size:2.6vw;padding:1.2vh 3vw}.press kbd{font-size:1.8vw}
+  .result{flex-direction:column;justify-content:space-between;padding:6vh 6vw}
+  .result .rank{font-size:16vw}.result .name{font-size:5vw}.result .en{font-size:2vw}
+  .result .next{font-size:2.2vw;align-self:center;text-align:center;margin:0}.result .next b{font-size:2.2vw}
+}
+</style>
+<script src="../../gate.js"></script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body data-state="idle">
+<canvas id="c"></canvas>
+<a class="siteback" href="../">← 抽選演出サイト</a>
+<div class="layer vignette"></div>
+<div class="layer grain"></div>
+
+<div class="hud l">
+  <div class="logo" data-logo></div>
+  <div class="tjp" data-text="titleJp"></div>
+  <div class="ten" data-text="titleEn"></div>
+  <div class="date pdate" data-text="date"></div>
+</div>
+<div class="hud r">
+  <div class="date" data-text="date"></div>
+  <div class="rule"></div>
+  <div class="booth" data-text="booth"></div>
+  <div class="boothjp" data-text="boothJp"></div>
+</div>
+<div class="press">PRESS <kbd>SPACE</kbd></div>
+
+<div class="result">
+  <div>
+    <div class="rank" id="rRank"></div>
+    <div class="name" id="rName"></div>
+    <div class="en" id="rEn"></div>
+  </div>
+  <div class="next"><b>SPACE</b>スタッフが景品をお渡しします</div>
+</div>
+
+<div class="layer flash" id="flash"></div>
+<div class="toast" id="toast"></div>
+<div class="debug" id="debug"></div>
+<div class="loading">LOADING</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

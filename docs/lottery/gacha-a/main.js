@@ -1,0 +1,1065 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { SKIN } from './config.js';
+import { Lottery } from './lottery.js';
+import { Sfx } from './audio.js';
+
+const ACCENT = SKIN.colors.accent;
+const LATIN = '"Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif';
+const JP = '"GachaJP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Noto Sans JP","Meiryo",sans-serif';
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const lerp = (a, b, t) => a + (b - a) * t;
+const E = {
+  inOut: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  out: (t) => 1 - Math.pow(1 - t, 3),
+  out5: (t) => 1 - Math.pow(1 - t, 5),
+  in: (t) => t * t * t,
+  outBack: (t) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2),
+};
+
+const lottery = new Lottery(SKIN);
+const sfx = new Sfx();
+
+// ---------------------------------------------------------------- 素材
+async function loadText(url) {
+  return (await fetch(url)).text();
+}
+function loadImage(src) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = rej;
+    im.src = src;
+  });
+}
+let LOGO_SVG = '';
+const logoCache = new Map();
+function logoImage(color) {
+  if (!logoCache.has(color)) {
+    const svg = LOGO_SVG.replace(/currentColor/g, color);
+    logoCache.set(color, loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)));
+  }
+  return logoCache.get(color);
+}
+function canvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return [c, c.getContext('2d')];
+}
+function tex(c, srgb = true) {
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+// ---------------------------------------------------------------- レンダラー
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#000');
+scene.fog = new THREE.Fog('#000', 7, 15);
+// 映り込み用の暗いスタジオ（ソフトボックス数枚）。明るい部屋だと黒い塗装が銀色に見える
+function studioEnv() {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ color: '#030303', side: THREE.BackSide })));
+  const box = (w, h, color, k, pos, look = [0, 1.5, 0]) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(...pos);
+    m.lookAt(...look);
+    s.add(m);
+  };
+  box(6, 3, '#ffffff', 3.2, [0, 9, 1]); // 天井
+  box(1.4, 8, '#ffffff', 2.6, [-7, 3, 3]); // 左の縦長
+  box(1.4, 8, SKIN.colors.accent, 1.6, [7, 3, -1]); // 右奥（イエロー）
+  box(5, 1.2, '#ffffff', 0.8, [0, 1, 8]); // 正面の弱い面光源
+  return s;
+}
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(studioEnv(), 0.03).texture;
+scene.environmentIntensity = 1;
+
+const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.05, 60);
+const H_FOV = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(17)) * (16 / 9));
+
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.25, 0.5, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  camera.aspect = w / h;
+  // 横の画角を 16:9 基準で固定し、縦長モニターでも機械が切れないようにする
+  camera.fov = Math.min(75, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(H_FOV / 2) / camera.aspect)));
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+// ---------------------------------------------------------------- ライト
+scene.add(new THREE.HemisphereLight('#ffffff', '#202020', 0.25));
+const key = new THREE.DirectionalLight('#fff6e8', 2.6);
+key.position.set(-3.5, 7, 5);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.camera.left = -3;
+key.shadow.camera.right = 3;
+key.shadow.camera.top = 5;
+key.shadow.camera.bottom = -1.5;
+key.shadow.camera.near = 1;
+key.shadow.camera.far = 20;
+key.shadow.bias = -0.0004;
+key.shadow.radius = 4;
+scene.add(key);
+const rim = new THREE.DirectionalLight(ACCENT, 1.4); // KV のイエローで輪郭を拾う
+rim.position.set(3, 2.2, -5);
+scene.add(rim);
+const rim2 = new THREE.DirectionalLight('#cfd8ff', 1.2);
+rim2.position.set(-4, 2.5, -3);
+scene.add(rim2);
+const glow = new THREE.PointLight(ACCENT, 0, 3, 2); // カプセルの中から漏れる光
+scene.add(glow);
+
+// ---------------------------------------------------------------- 床と背景（KV）
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(40, 40),
+  new THREE.MeshStandardMaterial({ color: '#070707', roughness: 0.5, metalness: 0 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+async function buildBackdrop() {
+  const img = KV_IMG;
+  const W = 2400, Hh = 1400;
+  const [c, ctx] = canvas(W, Hh);
+  const sy = img.height * SKIN.assets.kvCrop.top;
+  const sh = img.height * (SKIN.assets.kvCrop.bottom - SKIN.assets.kvCrop.top);
+  const dw = (img.width / sh) * Hh;
+  const dx = (W - dw) / 2;
+  // 左右は KV の端の列を引き伸ばして空のグラデーションをつなぐ
+  ctx.drawImage(img, 0, sy, 2, sh, 0, 0, dx + 2, Hh);
+  ctx.drawImage(img, img.width - 2, sy, 2, sh, dx + dw - 2, 0, dx + 2, Hh);
+  ctx.drawImage(img, 0, sy, img.width, sh, dx, 0, dw, Hh);
+  ctx.globalCompositeOperation = 'multiply';
+  const v = ctx.createRadialGradient(W / 2, Hh * 0.5, Hh * 0.15, W / 2, Hh * 0.5, W * 0.6);
+  v.addColorStop(0, '#9a9a9a');
+  v.addColorStop(1, '#1c1c1c');
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, W, Hh);
+  ctx.globalCompositeOperation = 'source-over';
+  const fade = ctx.createLinearGradient(0, Hh * 0.82, 0, Hh);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, '#000');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, W, Hh);
+  // カメラを囲む曲面に貼る（低いアングルでも端が見えない）。内側から見るので左右反転を戻す
+  const t = tex(c);
+  t.repeat.x = -1;
+  t.offset.x = 1;
+  const R = 9, arc = 1.6;
+  const m = new THREE.Mesh(
+    new THREE.CylinderGeometry(R, R, (R * arc * Hh) / W, 96, 1, true, Math.PI - arc / 2, arc),
+    new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, toneMapped: false, fog: false })
+  );
+  m.position.set(0, (R * arc * Hh) / W / 2 - 0.6, 5.4);
+  scene.add(m);
+  return m;
+}
+
+// ---------------------------------------------------------------- ガチャ本体
+const M = {
+  lacquer: new THREE.MeshPhysicalMaterial({ color: '#0d0d0e', roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 }),
+  chrome: new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.08, metalness: 1 }),
+  brushed: new THREE.MeshPhysicalMaterial({ color: '#2b2b2d', roughness: 0.36, metalness: 0.9 }),
+  accent: new THREE.MeshPhysicalMaterial({ color: ACCENT, roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05 }),
+  steel: new THREE.MeshPhysicalMaterial({ color: '#9a9a9e', roughness: 0.28, metalness: 1 }),
+  hole: new THREE.MeshBasicMaterial({ color: '#000' }),
+  glass: new THREE.MeshPhysicalMaterial({
+    color: '#ffffff', roughness: 0.03, metalness: 0, transmission: 1, thickness: 0.06, ior: 1.5,
+    specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3,
+  }),
+};
+
+const DOME_C = new THREE.Vector3(0, 2.45, 0);
+const DOME_R = 1.0;
+const machine = new THREE.Group();
+scene.add(machine);
+const knob = new THREE.Group();
+
+function lathe(points, mat, segs = 128) {
+  const m = new THREE.Mesh(new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segs), mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  machine.add(m);
+  return m;
+}
+
+async function buildMachine() {
+  // 胴体（下が広がる円錐台）
+  lathe([[0, 0], [1.0, 0], [1.03, 0.025], [1.03, 0.1], [0.99, 0.14], [0.9, 0.17], [0.87, 0.3], [0.82, 1.32], [0.845, 1.37], [0.845, 1.46], [0.8, 1.5], [0, 1.5]], M.lacquer);
+  // 首のクロームリング
+  lathe([[0, 1.49], [0.83, 1.49], [0.84, 1.53], [0.79, 1.6], [0.74, 1.68], [0.71, 1.74], [0, 1.74]], M.chrome);
+  // 胴体の帯（アクセント）
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.868, 0.012, 12, 160), M.accent);
+  band.rotation.x = Math.PI / 2;
+  band.position.y = 0.3;
+  machine.add(band);
+
+  // ガラスのドーム
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(DOME_R, 96, 64), M.glass);
+  dome.position.copy(DOME_C);
+  machine.add(dome);
+
+  // ふた
+  const lid = lathe([[0, 0.2], [0.18, 0.195], [0.42, 0.16], [0.62, 0.09], [0.74, 0.02], [0.76, -0.02], [0.72, -0.05], [0, -0.05]], M.lacquer);
+  lid.position.y = 3.18;
+  const lidRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.014, 12, 160), M.chrome);
+  lidRing.rotation.x = Math.PI / 2;
+  lidRing.position.y = 3.16;
+  machine.add(lidRing);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.085, 32, 16), M.accent);
+  top.position.y = 3.43;
+  top.castShadow = true;
+  machine.add(top);
+
+  // 前面のプレート
+  const plate = new THREE.Mesh(new RoundedBoxGeometry(0.74, 0.82, 0.16, 6, 0.045), M.brushed);
+  plate.position.set(0, 0.88, 0.83);
+  plate.rotation.x = -0.035;
+  plate.castShadow = true;
+  machine.add(plate);
+  const logo = await logoImage(ACCENT);
+  const [lc, lctx] = canvas(680, 300);
+  lctx.drawImage(logo, 0, 0, 680, 300);
+  const logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.132), new THREE.MeshBasicMaterial({ map: tex(lc), transparent: true, toneMapped: false }));
+  logoPlane.position.set(0, 1.19, 0.913);
+  logoPlane.rotation.x = -0.035;
+  machine.add(logoPlane);
+
+  // ハンドル
+  knob.position.set(0, 0.84, 0.92);
+  knob.rotation.x = -0.035;
+  machine.add(knob);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.04, 96), M.steel);
+  disc.rotation.x = Math.PI / 2;
+  disc.castShadow = true;
+  knob.add(disc);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 12, 96), M.lacquer);
+  ring.position.z = 0.02;
+  knob.add(ring);
+  const lever = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.075, 0.08, 4, 0.03), M.accent);
+  lever.position.z = 0.06;
+  lever.castShadow = true;
+  knob.add(lever);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.06, 32), M.chrome);
+  cap.rotation.x = Math.PI / 2;
+  cap.position.z = 0.1;
+  knob.add(cap);
+
+  // 胴体に貼ったシール（武道館 KV）。胴体の円錐に沿う筒に、透明の地でシールを描いて巻く
+  {
+    const y0 = 0.36, y1 = 1.25, PPU = 768; // 1 単位あたりのピクセル
+    const rAt = (y) => 0.87 - ((y - 0.3) / 1.02) * 0.05 + 0.004;
+    const W = Math.round(2 * Math.PI * 0.85 * PPU), Hh = Math.round((y1 - y0) * PPU);
+    const [c, ctx] = canvas(W, Hh);
+    const at = (u, y) => [u * W, (y1 - y) * PPU];
+    const sticker = (kind, u, y, h, rot) => {
+      const [x, yy] = at(u, y);
+      drawLabel(ctx, kind, x, yy, h * kvAspect(kind) * PPU, h * PPU, rot, { border: 0.04 });
+    };
+    sticker('poster', 0.845, 0.84, 0.62, -0.06); // 左側面: ポスター
+    sticker('title', 0.165, 0.98, 0.17, 0.08); // 右側面: タイトル帯
+    sticker('date', 0.12, 0.52, 0.065, -0.05);
+    // 丸いシール（日付）
+    const [dx, dy] = at(0.205, 0.66);
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.rotate(0.2);
+    ctx.fillStyle = ACCENT;
+    ctx.beginPath();
+    ctx.arc(0, 0, 92, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0b0b0b';
+    ctx.textAlign = 'center';
+    ctx.font = `900 38px ${LATIN}`;
+    ctx.fillText('01.31', 0, 6);
+    ctx.font = `900 15px ${LATIN}`;
+    ctx.fillText('NIPPON BUDOKAN', 0, -30);
+    ctx.fillText('LIVE 2027', 0, 40);
+    ctx.restore();
+    const logo = await logoImage('#0b0b0b');
+    const [lx, ly] = at(0.79, 0.5);
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(0.1);
+    ctx.fillStyle = ACCENT;
+    ctx.fillRect(-120, -48, 240, 96);
+    ctx.drawImage(logo, -100, -40, 200, 80);
+    ctx.restore();
+    const map = tex(c);
+    const decal = new THREE.Mesh(
+      new THREE.CylinderGeometry(rAt(y1), rAt(y0), y1 - y0, 160, 1, true),
+      new THREE.MeshPhysicalMaterial({ map, transparent: true, alphaTest: 0.02, roughness: 0.55, clearcoat: 0.15, clearcoatRoughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 })
+    );
+    decal.position.y = (y0 + y1) / 2;
+    decal.receiveShadow = true;
+    machine.add(decal);
+  }
+
+  // 取り出し口
+  const chute = new THREE.Mesh(new RoundedBoxGeometry(0.58, 0.48, 0.3, 6, 0.05), M.brushed);
+  chute.position.set(0, 0.36, 0.92);
+  chute.castShadow = true;
+  machine.add(chute);
+  const hole = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.34, 0.02, 4, 0.06), M.hole);
+  hole.position.set(0, 0.36, 1.065);
+  machine.add(hole);
+  return dome;
+}
+
+// ---------------------------------------------------------------- カプセル
+// ---- 武道館 KV を使ったラベル（紙のシール。カプセル・本体・カードで共通）
+let KV_IMG = null;
+const KV_PART = {
+  poster: [0, 0, 1, 1], // ポスターまるごと
+  title: [0, 0.015, 1, 0.2], // Ayumu Imazu / 日本武道館 / NIPPON BUDOKAN
+  date: [0, 0.895, 1, 0.995], // 2027.01.31
+  photo: [0.04, 0.24, 0.96, 0.86], // 写真だけ
+};
+function kvPart(kind) {
+  const [x0, y0, x1, y1] = KV_PART[kind];
+  const w = KV_IMG.width, h = KV_IMG.height;
+  return [x0 * w, y0 * h, (x1 - x0) * w, (y1 - y0) * h];
+}
+function kvAspect(kind) {
+  const [, , sw, sh] = kvPart(kind);
+  return sw / sh;
+}
+// 紙のシールを1枚描く。masks（[ctx, 色] の配列）にはシールの形を塗る（つや・粗さのマップ用）
+function drawLabel(ctx, kind, cx, cy, w, h, rot = 0, { masks = [], border = 0.06 } = {}) {
+  const b = Math.min(w, h) * border;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rot);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; // 縁の影
+  ctx.fillRect(-w / 2 + 2, -h / 2 + 3, w, h);
+  ctx.fillStyle = '#f3f2ed';
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.drawImage(KV_IMG, ...kvPart(kind), -w / 2 + b, -h / 2 + b, w - 2 * b, h - 2 * b);
+  // 印刷のかすれ
+  ctx.globalAlpha = 0.18;
+  for (let i = 0; i < (w * h) / 120; i++) {
+    ctx.fillStyle = Math.random() < 0.5 ? '#fff' : '#000';
+    ctx.fillRect(-w / 2 + Math.random() * w, -h / 2 + Math.random() * h, 1.2, 1.2);
+  }
+  ctx.restore();
+  for (const [m, color] of masks) {
+    m.save();
+    m.translate(cx, cy);
+    m.rotate(rot);
+    m.fillStyle = color;
+    m.fillRect(-w / 2, -h / 2, w, h);
+    m.restore();
+  }
+}
+function drawBarcode(ctx, x, y, w, h, masks = []) {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#111';
+  for (let i = 0, bx = x + w * 0.08; bx < x + w * 0.92; i++) {
+    const bw = 1 + ((i * 7) % 3);
+    ctx.fillRect(bx, y + h * 0.12, bw, h * 0.6);
+    bx += bw + 2;
+  }
+  ctx.font = `700 ${Math.round(h * 0.16)}px ${LATIN}`;
+  ctx.fillText('0131 BUDOKAN', x + w * 0.08, y + h * 0.9);
+  for (const [m, color] of masks) {
+    m.fillStyle = color;
+    m.fillRect(x, y, w, h);
+  }
+}
+
+// カプセルの上半分。球の UV は緯度で横に伸びるので、横幅を 1/sin(緯度) で補正して描く
+const CAP_R = 0.16;
+async function capsuleTopTexture(bg, ink, labels = [], plasticRough = 0.16) {
+  const W = 1024, Hh = 512;
+  const [c, ctx] = canvas(W, Hh);
+  // clearcoatMap（R）: 白 = 塗装のつや、黒 = 紙。roughnessMap（G）: プラスチックと紙の粗さ
+  const [cc, cctx] = canvas(W, Hh);
+  const [rc, rctx] = canvas(W, Hh);
+  const g = (v) => `rgb(${Math.round(v * 255)},${Math.round(v * 255)},${Math.round(v * 255)})`;
+  cctx.fillStyle = '#fff';
+  cctx.fillRect(0, 0, W, Hh);
+  rctx.fillStyle = g(plasticRough);
+  rctx.fillRect(0, 0, W, Hh);
+  const masks = [[cctx, '#000'], [rctx, g(0.62)]];
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, Hh);
+  const px = (u, v, physW, physH) => {
+    const lat = Math.sin(((1 - v) * Math.PI) / 2);
+    return [u * W, (1 - v) * Hh, (physW / (2 * Math.PI * lat)) * W, (physH / (Math.PI / 2)) * Hh];
+  };
+  const logo = await logoImage(ink);
+  for (const u of [0.25, 0.75]) {
+    const [x, y, w, h] = px(u, 0.36, 0.38 * (34 / 15), 0.38);
+    ctx.drawImage(logo, x - w / 2, y - h / 2, w, h);
+  }
+  // 赤道寄りの細い文字帯
+  ctx.fillStyle = ink;
+  ctx.font = `900 22px ${LATIN}`;
+  ctx.textBaseline = 'middle';
+  const band = `${SKIN.artist.toUpperCase()}  LIVE 2027  ${SKIN.titleEn}  ${SKIN.date}   `;
+  for (let x = 0; x < W; x += ctx.measureText(band).width) ctx.fillText(band, x, Hh - 34);
+  ctx.fillRect(0, Hh - 14, W, 3);
+  // KV のラベル（ロゴの間の側面 2 か所）
+  labels.forEach((kind, i) => {
+    const u = i === 0 ? 0.5 : 0.0;
+    const h = kind === 'poster' ? 0.62 : 0.3;
+    const [x, y, w, hh] = px(u, kind === 'poster' ? 0.5 : 0.42, h * kvAspect(kind), h);
+    for (const xx of u === 0 ? [x, x + W] : [x]) drawLabel(ctx, kind, xx, y, w, hh, (i ? 1 : -1) * 0.06, { masks });
+  });
+  if (labels.includes('date')) {
+    const [x, y, w, h] = px(0.62, 0.18, 0.5, 0.2);
+    drawBarcode(ctx, x - w / 2, y - h / 2, w, h, masks);
+  }
+  return { map: tex(c), clearcoatMap: tex(cc, false), roughnessMap: tex(rc, false) };
+}
+
+const capsuleMats = {};
+async function buildCapsuleMaterials() {
+  const phys = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, ...o });
+  // ラベルの部分だけ紙の質感（clearcoatMap で塗装を抜き、roughnessMap でつや消しに）
+  const printed = async (bg, ink, labels, o = {}) =>
+    phys({ ...(await capsuleTopTexture(bg, ink, labels, o.roughness ?? 0.16)), ...o, roughness: 1 });
+  capsuleMats.top = {
+    lime: await printed(ACCENT, '#0b0b0b', ['title', 'poster']),
+    black: await printed('#111111', ACCENT, ['poster', 'title']),
+    white: await printed('#f0efea', '#0b0b0b', ['date', 'poster']),
+    chrome: await printed('#d8d8d8', '#0b0b0b', ['title', 'date'], { metalness: 1, roughness: 0.1 }),
+    gold: await printed('#f3cf5c', '#0b0b0b', ['poster', 'title'], { metalness: 1, roughness: 0.14 }),
+  };
+  capsuleMats.bottom = {
+    white: phys({ color: '#efeee9' }),
+    black: phys({ color: '#141414' }),
+    smoke: phys({ color: '#3a3b3d', roughness: 0.08 }),
+    lime: phys({ color: ACCENT }),
+    clear: new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.05, transmission: 1, thickness: 0.03, ior: 1.45, clearcoat: 1 }),
+    gold: phys({ color: '#f3cf5c', metalness: 1, roughness: 0.14 }),
+  };
+  capsuleMats.seam = new THREE.MeshPhysicalMaterial({ color: '#0a0a0a', roughness: 0.4 });
+}
+const PILE_STYLES = [
+  ['lime', 'white'], ['lime', 'black'], ['lime', 'smoke'], ['black', 'black'], ['black', 'lime'],
+  ['white', 'black'], ['white', 'white'], ['chrome', 'black'], ['chrome', 'white'], ['white', 'lime'],
+];
+const GEO = {
+  top: new THREE.SphereGeometry(CAP_R, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2),
+  bottom: new THREE.SphereGeometry(CAP_R * 0.985, 48, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+  lip: new THREE.CylinderGeometry(CAP_R * 1.012, CAP_R * 1.012, CAP_R * 0.16, 48, 1, true),
+  seam: new THREE.TorusGeometry(CAP_R * 1.0, CAP_R * 0.035, 8, 48),
+};
+function makeCapsule([topKey, bottomKey], clone = false) {
+  const g = new THREE.Group();
+  const tm = clone ? capsuleMats.top[topKey].clone() : capsuleMats.top[topKey];
+  const bm = clone ? capsuleMats.bottom[bottomKey].clone() : capsuleMats.bottom[bottomKey];
+  const top = new THREE.Group();
+  const t = new THREE.Mesh(GEO.top, tm);
+  const lip = new THREE.Mesh(GEO.lip, tm);
+  lip.position.y = CAP_R * 0.06;
+  top.add(t, lip);
+  const bottom = new THREE.Group();
+  bottom.add(new THREE.Mesh(GEO.bottom, bm));
+  const seam = new THREE.Mesh(GEO.seam, capsuleMats.seam);
+  seam.rotation.x = Math.PI / 2;
+  seam.position.y = -CAP_R * 0.02;
+  bottom.add(seam);
+  g.add(top, bottom);
+  g.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true;
+      o.receiveShadow = true;
+    }
+  });
+  g.userData = { top, bottom, mats: [tm, bm] };
+  return g;
+}
+
+// ドームの中に積もったカプセル（簡易の押し合いで山を作る）
+const pile = [];
+function buildPile() {
+  const N = 58;
+  const minY = 1.74 + CAP_R + 0.01;
+  const maxR = DOME_R - 0.05 - CAP_R;
+  const ps = [];
+  for (let i = 0; i < N; i++) {
+    ps.push(new THREE.Vector3((Math.random() - 0.5) * 1.2, minY + Math.random() * 1.3, (Math.random() - 0.5) * 1.2));
+  }
+  const d = new THREE.Vector3();
+  for (let it = 0; it < 500; it++) {
+    for (const p of ps) p.y -= 0.006;
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        d.subVectors(ps[j], ps[i]);
+        const l = d.length();
+        const min = CAP_R * 2.02;
+        if (l < min && l > 1e-6) {
+          d.multiplyScalar((min - l) / l / 2);
+          ps[i].sub(d);
+          ps[j].add(d);
+        }
+      }
+    }
+    for (const p of ps) {
+      d.subVectors(p, DOME_C);
+      if (d.length() > maxR) p.copy(DOME_C).addScaledVector(d.normalize(), maxR);
+      if (p.y < minY) p.y = minY;
+    }
+  }
+  ps.forEach((p, i) => {
+    const c = makeCapsule(PILE_STYLES[i % PILE_STYLES.length]);
+    c.position.copy(p);
+    c.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+    c.userData.base = p.clone();
+    c.userData.rot = c.rotation.clone();
+    c.userData.phase = Math.random() * 6.28;
+    machine.add(c);
+    pile.push(c);
+  });
+}
+
+// ---------------------------------------------------------------- 景品カード
+async function cardTexture(rank, serial) {
+  const W = 1024, Hh = 1424;
+  const [c, ctx] = canvas(W, Hh);
+  const p = SKIN.prizes[rank];
+  const theme = {
+    A: { bg: '#0b0b0b', ink: ACCENT, sub: '#ffffff', frame: '#f3cf5c' },
+    B: { bg: '#f2f1ec', ink: '#0b0b0b', sub: '#0b0b0b', frame: '#0b0b0b' },
+    C: { bg: ACCENT, ink: '#0b0b0b', sub: '#0b0b0b', frame: '#0b0b0b' },
+  }[rank];
+  roundRect(ctx, 0, 0, W, Hh, 64);
+  ctx.fillStyle = theme.bg;
+  ctx.fill();
+  // 武道館 KV の写真を刷り込む
+  ctx.save();
+  roundRect(ctx, 0, 0, W, Hh, 64);
+  ctx.clip();
+  const [sx, sy, sw, sh] = kvPart('photo');
+  const ph = Hh * 0.82, pw = (sw / sh) * ph;
+  ctx.filter = 'grayscale(1) contrast(1.15)';
+  ctx.globalCompositeOperation = rank === 'A' ? 'screen' : 'multiply';
+  ctx.globalAlpha = rank === 'A' ? 0.32 : 0.75;
+  ctx.drawImage(KV_IMG, sx, sy, sw, sh, (W - pw) / 2, 0, pw, ph);
+  ctx.filter = 'none';
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  const fade = ctx.createLinearGradient(0, ph * 0.62, 0, ph);
+  fade.addColorStop(0, theme.bg + '00');
+  fade.addColorStop(1, theme.bg);
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, W, Hh);
+  ctx.restore();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = theme.frame;
+  roundRect(ctx, 34, 34, W - 68, Hh - 68, 40);
+  ctx.stroke();
+  ctx.fillStyle = theme.sub;
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `900 30px ${LATIN}`;
+  ctx.letterSpacing = '10px';
+  ctx.fillText(SKIN.booth, 84, 124);
+  ctx.textAlign = 'right';
+  ctx.fillText(`No.${String(serial).padStart(4, '0')}`, W - 84, 124);
+  ctx.textAlign = 'left';
+  // 大きな等級の文字
+  ctx.fillStyle = theme.ink;
+  ctx.letterSpacing = '0px';
+  ctx.font = `900 860px ${LATIN}`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 22;
+  ctx.strokeStyle = theme.bg;
+  ctx.strokeText(rank, W / 2, 900);
+  ctx.fillText(rank, W / 2, 900);
+  ctx.textAlign = 'left';
+  ctx.font = `900 92px ${JP}`;
+  ctx.fillText(p.label, 84, 1060);
+  ctx.fillStyle = theme.sub;
+  ctx.font = `900 64px ${JP}`;
+  ctx.fillText(p.name, 84, 1150);
+  ctx.font = `900 26px ${LATIN}`;
+  ctx.letterSpacing = '9px';
+  ctx.fillText(p.en, 86, 1208);
+  ctx.fillRect(84, 1250, W - 168, 4);
+  const logo = await logoImage(theme.ink);
+  ctx.drawImage(logo, 84, 1280, 170, 75);
+  ctx.textAlign = 'right';
+  ctx.font = `900 24px ${LATIN}`;
+  ctx.letterSpacing = '6px';
+  ctx.fillText(SKIN.titleEn, W - 84, 1310);
+  ctx.fillText(SKIN.date, W - 84, 1346);
+  return tex(c);
+}
+async function cardBackTexture(rank) {
+  const W = 512, Hh = 712;
+  const [c, ctx] = canvas(W, Hh);
+  roundRect(ctx, 0, 0, W, Hh, 32);
+  ctx.fillStyle = rank === 'C' ? '#0b0b0b' : ACCENT;
+  ctx.fill();
+  const logo = await logoImage(rank === 'C' ? ACCENT : '#0b0b0b');
+  ctx.drawImage(logo, W / 2 - 150, Hh / 2 - 66, 300, 132);
+  return tex(c);
+}
+const CARD_W = 0.56, CARD_H = 0.78;
+async function makeCard(rank, serial) {
+  const g = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(CARD_W, CARD_H);
+  const common = { transparent: true, alphaTest: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.9 };
+  const front = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: await cardTexture(rank, serial), ...common }));
+  const back = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: await cardBackTexture(rank), ...common }));
+  back.rotation.y = Math.PI;
+  back.position.z = -0.002;
+  g.add(front, back);
+  g.userData.mats = [front.material, back.material];
+  return g;
+}
+
+// ---------------------------------------------------------------- エフェクト
+const rays = new THREE.Mesh(
+  new THREE.PlaneGeometry(4, 4),
+  new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(ACCENT) }, uI: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `
+      varying vec2 vUv; uniform float uTime; uniform vec3 uColor; uniform float uI;
+      void main(){
+        vec2 p = vUv - .5; float r = length(p); float a = atan(p.y, p.x);
+        float s = pow(abs(sin(a*9. + uTime*.35)), 14.) + .6*pow(abs(sin(a*5. - uTime*.22)), 22.);
+        float fall = smoothstep(.5, .0, r);
+        float core = exp(-r*9.);
+        vec3 c = uColor * (s*fall*.55 + core*1.4) * uI;
+        gl_FragColor = vec4(c, 1.);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  })
+);
+rays.visible = false;
+scene.add(rays);
+
+// 紙吹雪
+const CONF_N = 520;
+const confetti = new THREE.InstancedMesh(
+  new THREE.PlaneGeometry(0.022, 0.034),
+  new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.4, metalness: 0.35, emissive: '#222' }),
+  CONF_N
+);
+confetti.frustumCulled = false;
+confetti.visible = false;
+scene.add(confetti);
+const conf = Array.from({ length: CONF_N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), alive: false }));
+const CONF_COLORS = [ACCENT, ACCENT, '#ffffff', '#0b0b0b', '#c9c9c9', '#f3cf5c'].map((c) => new THREE.Color(c));
+const dummy = new THREE.Object3D();
+function burst(origin, rank) {
+  const n = rank === 'A' ? CONF_N : rank === 'B' ? 260 : 200;
+  confetti.visible = true;
+  conf.forEach((c, i) => {
+    c.alive = i < n;
+    c.p.copy(origin);
+    const a = Math.random() * Math.PI * 2;
+    const up = 1.6 + Math.random() * (rank === 'A' ? 2.4 : 1.6);
+    const sp = 0.4 + Math.random() * (rank === 'A' ? 1.6 : 1.0);
+    c.v.set(Math.cos(a) * sp, up, Math.sin(a) * sp * 0.6 + 0.3);
+    c.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    c.w.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18);
+    confetti.setColorAt(i, CONF_COLORS[(Math.random() * CONF_COLORS.length) | 0]);
+  });
+  confetti.instanceColor.needsUpdate = true;
+}
+function updateConfetti(dt) {
+  if (!confetti.visible) return;
+  conf.forEach((c, i) => {
+    if (c.alive) {
+      c.v.y -= 3.2 * dt;
+      c.v.multiplyScalar(1 - 1.6 * dt);
+      c.v.y = Math.max(c.v.y, -0.55); // 紙らしくゆっくり落ちる
+      c.p.addScaledVector(c.v, dt);
+      c.r.x += c.w.x * dt;
+      c.r.y += c.w.y * dt;
+      c.r.z += c.w.z * dt;
+      if (c.p.y < 0.01) c.p.y = 0.01;
+      dummy.position.copy(c.p);
+      dummy.rotation.copy(c.r);
+      dummy.scale.setScalar(1);
+    } else {
+      dummy.scale.setScalar(0);
+    }
+    dummy.updateMatrix();
+    confetti.setMatrixAt(i, dummy.matrix);
+  });
+  confetti.instanceMatrix.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- カメラの位置
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const POSE = {
+  idle: { pos: V(0, 2.6, 4.25), at: V(0, 2.42, 0) },
+  handle: { pos: V(0.62, 1.0, 3.15), at: V(0, 0.64, 0.95) },
+  roll: { pos: V(0.35, 0.62, 3.5) },
+  reveal: { pos: V(0, 0.8, 4.1), at: V(0, 0.76, 2.05) },
+};
+const ROLL_FROM = V(0, 0.36, 0.78);
+const ROLL_TO = V(0, CAP_R, 1.82);
+const PRESENT = V(0, 0.72, 2.05);
+const CARD_AT = V(0, 0.8, 2.2);
+
+function idlePose(t) {
+  const s = Math.sin(t * 0.23), c = Math.cos(t * 0.17);
+  return { pos: POSE.idle.pos.clone().add(V(s * 0.28, c * 0.05, Math.abs(s) * -0.05)), at: POSE.idle.at.clone() };
+}
+
+// ---------------------------------------------------------------- 状態と演出
+const body = document.body;
+let state = 'idle';
+let seq = null;
+let forced = null;
+let elapsed = 0;
+const camPos = new THREE.Vector3();
+const camAt = new THREE.Vector3();
+
+function setState(s) {
+  state = s;
+  body.dataset.state = s;
+}
+
+async function start() {
+  const res = lottery.draw(forced);
+  forced = null;
+  if (!res) {
+    toast('景品がすべてなくなりました');
+    return;
+  }
+  setState('play');
+  const isA = res.rank === 'A';
+  const style = isA ? ['gold', 'gold'] : [['lime', 'black', 'white', 'chrome'][(Math.random() * 4) | 0], 'clear'];
+  const cap = makeCapsule(style, true);
+  cap.position.copy(ROLL_FROM);
+  cap.visible = false;
+  scene.add(cap);
+  const card = await makeCard(res.rank, res.serial);
+  card.visible = false;
+  scene.add(card);
+  const shake = isA ? 0.95 : 0.5;
+  const T = { cam: 0.9, turn0: 0.3, turn1: 1.3, roll0: 1.25, roll1: 2.05, lift1: 2.8 };
+  T.open = T.lift1 + shake;
+  T.done = T.open + 0.95;
+  seq = { t0: elapsed, res, cap, card, T, idleFrom: idlePose(elapsed), cues: new Set(), spin: Math.random() * 6 };
+  rays.material.uniforms.uColor.value.set(isA ? '#ffe680' : res.rank === 'B' ? '#ffffff' : ACCENT);
+  document.getElementById('rRank').textContent = res.prize.label;
+  document.getElementById('rName').textContent = res.prize.name;
+  document.getElementById('rEn').textContent = res.prize.en;
+  updateDebug();
+}
+
+function cue(name, at, t, fn) {
+  if (t >= at && !seq.cues.has(name)) {
+    seq.cues.add(name);
+    fn();
+  }
+}
+
+const q0 = new THREE.Quaternion();
+const qFace = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.18, 0, 0.12));
+const tmpQ = new THREE.Quaternion();
+
+function rollPos(u, out) {
+  // 取り出し口から出て、台から床へ落ち、減速しながら転がる
+  const z = lerp(ROLL_FROM.z, ROLL_TO.z, E.out(u));
+  const edge = 1.1;
+  let y = ROLL_FROM.y;
+  if (z > edge) {
+    const k = (z - edge) / (ROLL_TO.z - edge);
+    const fall = Math.min(1, k * 3.2);
+    y = lerp(ROLL_FROM.y, CAP_R, fall * fall);
+    if (fall >= 1) y = CAP_R + Math.abs(Math.sin((k - 1 / 3.2) * Math.PI * 2.2)) * 0.05 * (1 - k);
+  }
+  return out.set(0, y, z);
+}
+
+function updatePlay(t) {
+  const { T, cap, card, res } = seq;
+  const isA = res.rank === 'A';
+  const pose = { pos: new THREE.Vector3(), at: new THREE.Vector3() };
+
+  // 1. 待機 → ハンドルへ
+  const e1 = E.inOut(seg(t, 0, T.cam));
+  pose.pos.lerpVectors(seq.idleFrom.pos, POSE.handle.pos, e1);
+  pose.at.lerpVectors(seq.idleFrom.at, POSE.handle.at, e1);
+  cue('whoosh', 0, t, () => sfx.whoosh());
+
+  // 2. ハンドルを回す・中のカプセルが揺れる
+  const tu = seg(t, T.turn0, T.turn1);
+  knob.rotation.z = -Math.PI * 2 * E.inOut(tu);
+  cue('ratchet', T.turn0, t, () => {
+    sfx.ratchet(T.turn1 - T.turn0, 8);
+    sfx.rattle(T.turn1 - T.turn0);
+  });
+  const amp = Math.sin(Math.PI * seg(t, T.turn0, T.turn1 + 0.15)) * 0.035;
+  pile.forEach((c) => {
+    const ph = c.userData.phase;
+    c.position.copy(c.userData.base).add(V(Math.sin(t * 31 + ph) * amp, Math.abs(Math.sin(t * 23 + ph)) * amp * 1.4, Math.cos(t * 27 + ph) * amp));
+    c.rotation.set(c.userData.rot.x + Math.sin(t * 9 + ph) * amp * 6, c.userData.rot.y + Math.sin(t * 7 + ph) * amp * 6, c.userData.rot.z);
+  });
+
+  // 3. カプセルが出てくる
+  const ur = seg(t, T.roll0, T.roll1);
+  if (t >= T.roll0) {
+    cap.visible = true;
+    cue('drop', T.roll0 + 0.12, t, () => sfx.drop());
+    cue('roll', T.roll0 + 0.25, t, () => sfx.roll(0.6));
+  }
+  if (t < T.lift1) {
+    rollPos(ur, cap.position);
+    const dist = cap.position.z - ROLL_FROM.z;
+    cap.quaternion.setFromEuler(new THREE.Euler(dist / CAP_R + seq.spin, seq.spin * 0.3, 0.2));
+  }
+  if (t >= T.roll0) {
+    const e = E.inOut(seg(t, T.roll0, T.roll1));
+    pose.pos.lerpVectors(POSE.handle.pos, POSE.roll.pos, e);
+    pose.at.lerpVectors(POSE.handle.at, cap.position, E.out(seg(t, T.roll0, T.roll0 + 0.5)));
+  }
+
+  // 4. 持ち上がって正面を向く
+  if (t >= T.roll1) {
+    const e = E.inOut(seg(t, T.roll1, T.lift1));
+    const from = rollPos(1, new THREE.Vector3());
+    cap.position.lerpVectors(from, PRESENT, e);
+    cap.position.y += Math.sin(Math.PI * e) * 0.12;
+    if (!seq.qEnd) seq.qEnd = cap.quaternion.clone();
+    tmpQ.copy(seq.qEnd).slerp(qFace, e);
+    cap.quaternion.copy(tmpQ).multiply(q0.setFromAxisAngle(V(0, 1, 0), (1 - e) * Math.PI * 2.5));
+    const rollEnd = { pos: POSE.roll.pos, at: from };
+    pose.pos.lerpVectors(rollEnd.pos, POSE.reveal.pos, e);
+    pose.at.lerpVectors(rollEnd.at, POSE.reveal.at, e);
+    cue('lift', T.roll1, t, () => sfx.whoosh());
+  }
+
+  // 5. 揺れて、光が漏れる
+  if (t >= T.lift1 && t < T.open) {
+    const k = seg(t, T.lift1, T.open);
+    const s = Math.pow(k, 1.6) * (isA ? 0.22 : 0.14);
+    cap.position.copy(PRESENT).add(V(Math.sin(t * 70) * s * 0.12, Math.abs(Math.sin(t * 45)) * s * 0.08, 0));
+    cap.quaternion.copy(qFace).multiply(q0.setFromEuler(new THREE.Euler(0, 0, Math.sin(t * 60) * s)));
+    glow.position.copy(cap.position);
+    glow.intensity = Math.pow(k, 2) * (isA ? 3 : 1.6);
+    glow.color.set(isA ? '#ffd56a' : ACCENT);
+    cue('rattleA', T.lift1, t, () => sfx.rattle(T.open - T.lift1));
+  }
+  if (t >= T.lift1) {
+    pose.pos.copy(POSE.reveal.pos);
+    pose.at.copy(POSE.reveal.at);
+  }
+
+  // 6. パカッと開く
+  if (t >= T.open) {
+    const k = seg(t, T.open, T.open + 0.7);
+    const e = E.out5(k);
+    cue('open', T.open, t, () => {
+      sfx.pop(res.rank);
+      burst(PRESENT.clone().add(V(0, 0.05, 0)), res.rank);
+      cap.userData.mats.forEach((m) => {
+        m.transparent = true;
+        m.depthWrite = false;
+      });
+      rays.visible = true;
+      if (isA) flash();
+    });
+    const { top, bottom } = cap.userData;
+    top.position.set(-0.05 * e, 0.55 * e, -0.25 * e);
+    top.rotation.set(-1.9 * e, 0, 0.6 * e);
+    bottom.position.set(0.03 * e, -0.35 * e, -0.15 * e);
+    bottom.rotation.set(0.7 * e, 0, -0.3 * e);
+    const fade = 1 - seg(t, T.open + 0.25, T.open + 0.75);
+    cap.userData.mats.forEach((m) => (m.opacity = fade));
+    if (fade <= 0) cap.visible = false;
+    glow.position.copy(PRESENT);
+    glow.intensity = (isA ? 3 : 2) * Math.exp(-(t - T.open) * 4) + 0.4;
+
+    // カードがせり上がって回転しながら正面で止まる
+    const kc = seg(t, T.open + 0.02, T.done);
+    const ec = E.outBack(kc);
+    card.visible = true;
+    card.position.lerpVectors(PRESENT, CARD_AT, E.out(kc));
+    card.position.y += Math.sin(elapsed * 1.3) * 0.012 * kc;
+    card.scale.setScalar(Math.max(0.02, ec));
+    card.rotation.set(Math.sin(elapsed * 0.9) * 0.04 * kc, (1 - E.out(kc)) * Math.PI * 4 + Math.sin(elapsed * 0.7) * 0.16 * kc, 0);
+
+    rays.position.copy(CARD_AT).add(V(0, 0, -0.35));
+    rays.scale.setScalar(lerp(0.15, isA ? 0.85 : 0.7, E.out(seg(t, T.open, T.open + 0.8))));
+    rays.material.uniforms.uI.value = (isA ? 0.55 : 0.4) * seg(t, T.open, T.open + 0.3) + 0.35 * Math.exp(-(t - T.open) * 6);
+    bloom.strength = lerp(0.3, isA ? 0.75 : 0.55, Math.exp(-(t - T.open) * 4));
+    // 結果を見せている間、少しずつ寄る
+    const drift = seg(t, T.open, T.open + 6);
+    pose.pos.add(V(Math.sin(elapsed * 0.4) * 0.08, 0, -0.25 * E.out(drift)));
+    if (t >= T.done && state === 'play') setState('result');
+  }
+
+  camPos.copy(pose.pos);
+  camAt.copy(pose.at);
+}
+
+let resetT = null;
+function startReset() {
+  setState('reset');
+  resetT = { t0: elapsed, from: { pos: camera.position.clone(), at: camAt.clone() } };
+  sfx.whoosh();
+}
+
+function updateReset() {
+  const t = elapsed - resetT.t0;
+  const k = seg(t, 0, 1.1);
+  const e = E.inOut(k);
+  const to = idlePose(elapsed);
+  camPos.lerpVectors(resetT.from.pos, to.pos, e);
+  camAt.lerpVectors(resetT.from.at, to.at, e);
+  const f = 1 - seg(t, 0, 0.45);
+  seq.card.scale.setScalar(Math.max(0.001, f));
+  seq.card.position.y += 0.01;
+  rays.material.uniforms.uI.value *= 0.9;
+  glow.intensity *= 0.9;
+  bloom.strength = lerp(bloom.strength, 0.25, 0.08);
+  if (k >= 1) {
+    scene.remove(seq.cap, seq.card);
+    seq.card.userData.mats.forEach((m) => {
+      m.map.dispose();
+      m.dispose();
+    });
+    seq.cap.userData.mats.forEach((m) => m.dispose());
+    rays.visible = false;
+    confetti.visible = false;
+    glow.intensity = 0;
+    knob.rotation.z = 0;
+    seq = null;
+    resetT = null;
+    setState('idle');
+  }
+}
+
+// ---------------------------------------------------------------- 入力
+function press() {
+  if (document.getElementById('bwu-gate')) return; // プロトタイプサイトのパスワード画面の間は回さない
+  sfx.unlock();
+  if (state === 'idle') start();
+  else if (state === 'result') startReset();
+}
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+    e.preventDefault();
+    press();
+  } else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
+    forced = 'ABC'[Number(e.code.slice(-1)) - 1];
+    toast(`次の結果を ${SKIN.prizes[forced].label} に固定（デモ）`);
+  } else if (e.code === 'KeyM') {
+    sfx.unlock();
+    toast(sfx.toggleMute() ? '音: オフ' : '音: オン');
+  } else if (e.code === 'KeyD') {
+    const d = document.getElementById('debug');
+    d.style.display = d.style.display === 'block' ? 'none' : 'block';
+    updateDebug();
+  } else if (e.code === 'KeyF') {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  }
+});
+addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('a')) press();
+});
+
+let toastTimer;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.opacity = 1;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.style.opacity = 0), 1800);
+}
+function flash() {
+  const el = document.getElementById('flash');
+  el.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' });
+}
+function updateDebug() {
+  const el = document.getElementById('debug');
+  if (el.style.display !== 'block') return;
+  const r = (k) => `${SKIN.prizes[k].label} 残り ${lottery.remaining(k)} / ${SKIN.prizes[k].stock}`;
+  el.textContent = [r('A'), r('B'), r('C'), `回した回数 ${lottery.state.history.length}`, `A賞の確率（今） ${(lottery.probabilityA() * 100).toFixed(2)}%`, `A賞の時間帯 ${SKIN.aWindow.start}〜${SKIN.aWindow.deadline}`].join('\n');
+}
+
+// ---------------------------------------------------------------- 起動
+function fillText() {
+  document.querySelectorAll('[data-text]').forEach((el) => (el.textContent = SKIN[el.dataset.text]));
+  document.querySelectorAll('[data-logo]').forEach((el) => (el.innerHTML = LOGO_SVG));
+  document.documentElement.style.setProperty('--accent', ACCENT);
+}
+
+const clock = new THREE.Clock();
+function loop() {
+  const dt = Math.min(clock.getDelta(), 1 / 20);
+  elapsed += dt;
+  if (state === 'idle') {
+    const p = idlePose(elapsed);
+    camPos.copy(p.pos);
+    camAt.copy(p.at);
+    bloom.strength = lerp(bloom.strength, 0.25, 0.05);
+    pile.forEach((c) => {
+      c.position.lerp(c.userData.base, 0.2);
+    });
+  } else if (state === 'play' || state === 'result') {
+    updatePlay(elapsed - seq.t0);
+  } else if (state === 'reset') {
+    updateReset();
+  }
+  if (rays.visible) rays.material.uniforms.uTime.value = elapsed;
+  updateConfetti(dt);
+  camera.position.copy(camPos);
+  camera.lookAt(camAt);
+  composer.render(dt);
+  requestAnimationFrame(loop);
+}
+
+async function init() {
+  LOGO_SVG = await loadText(SKIN.assets.logo);
+  KV_IMG = await loadImage(SKIN.assets.kv);
+  fillText();
+  await document.fonts.load('900 40px GachaJP', SKIN.titleJp);
+  await document.fonts.ready;
+  resize();
+  await Promise.all([buildBackdrop(), buildMachine(), buildCapsuleMaterials()]);
+  buildPile();
+  const p = idlePose(0);
+  camPos.copy(p.pos);
+  camAt.copy(p.at);
+  renderer.compile(scene, camera);
+  loop();
+  setTimeout(() => body.classList.add('ready'), 150);
+}
+init();
+window.__gacha = { lottery, press, setForced: (r) => (forced = r) };
