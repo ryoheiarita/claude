@@ -70,18 +70,21 @@ body:not([data-state=idle]) .hud.l{transform:translateX(-3vw)}
 /* 押した瞬間: キーが沈んで反転 → 右へワイプして消える。待機に戻ると右からワイプして現れる */
 .press.hit kbd{transform:translateY(3px);box-shadow:0 0 0 var(--ink);background:var(--ink);color:var(--accent)}
 body:not([data-state=idle]) .press{clip-path:inset(-12px -12px -12px calc(100% + 12px));transition-delay:.12s}
-/* 結果（同じ右下の枠）。右からワイプして現れ、行ごとに下から出る */
-.result{clip-path:inset(-12px -12px -12px calc(100% + 12px))}
+/* 結果（同じパネルを大きく、左側の上下中央に）。左からワイプして現れ、行ごとに下から出る */
+.result{--fs:2.15vw;left:var(--m);right:auto;bottom:auto;top:50%;transform:translateY(-50%);width:clamp(300px,30vw,620px);
+  clip-path:inset(-12px calc(100% + 12px) -12px -12px)}
 body[data-state=result] .result{clip-path:inset(-12px -12px -12px -12px);transition-delay:.05s}
-.result .main{display:flex;align-items:flex-end;gap:calc(var(--pad) * 1.4)}
-.result .rank{font:900 calc(var(--fs) * 3.4)/.82 var(--jp);letter-spacing:-.03em}
-.result .what{display:flex;flex-direction:column;gap:calc(var(--pad) * .7);padding-bottom:.15em}
-.result .name{font:900 calc(var(--fs) * 1.15)/1.1 var(--jp)}
-.result .en{font:600 calc(var(--fs) * .62)/1 var(--mono);letter-spacing:.18em}
+.result .meta{font-size:calc(var(--fs) * .42)}
+.result .main{display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--pad) * .55);padding:calc(var(--pad) * 1.1) var(--pad) calc(var(--pad) * 1.25)}
+.result .rank{font:900 calc(var(--fs) * 3.6)/1.08 var(--jp);letter-spacing:-.03em;margin-left:-.04em}
+.result .what{display:flex;flex-direction:column;gap:calc(var(--pad) * .45)}
+.result .name{font:900 calc(var(--fs) * 1.2)/1.25 var(--jp)}
+.result .en{font:600 calc(var(--fs) * .42)/1.4 var(--mono);letter-spacing:.18em}
+/* 文字を下からせり上げる枠。字の下が切れないよう、行の高さ＋少しの余裕を持たせる */
+.result .mask{display:block;overflow:hidden;padding-bottom:.06em}
 .result .rise{display:block;transform:translateY(110%);transition:transform .6s cubic-bezier(.2,.8,.1,1)}
-.result .mask{display:block;overflow:hidden}
 body[data-state=result] .result .rise{transform:none}
-body[data-state=result] .result .mask:nth-child(1) .rise{transition-delay:.25s}
+body[data-state=result] .result .main > .mask .rise{transition-delay:.25s}
 body[data-state=result] .result .what .mask:nth-child(1) .rise{transition-delay:.35s}
 body[data-state=result] .result .what .mask:nth-child(2) .rise{transition-delay:.42s}
 @keyframes scan{0%{left:-30%}55%,100%{left:110%}}
@@ -105,6 +108,7 @@ body.ready .loading{opacity:0}
 @media (max-aspect-ratio:1/1){
   .booth,.boothjp{font-size:2.2vw}
   .panel{--fs:clamp(13px,2.4vw,22px);width:min(62vw,460px)}
+  .result{--fs:3.6vw;top:calc(var(--m) + 44px);right:var(--m);transform:none;width:auto}
   .hud.l{bottom:calc(var(--m) + 2.4vw * 9)}
 }
 </style>
