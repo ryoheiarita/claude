@@ -9,9 +9,11 @@ import { Lottery } from './lottery.js';
 import { Sfx } from './audio.js';
 
 const ACCENT = SKIN.colors.accent;
+const LIGHT = 0.75; // 光源の強さ（全体）
 const LATIN = '"Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif';
 const JP = '"GachaJP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Noto Sans JP","Meiryo",sans-serif';
 
+const LOGO_ASPECT = 38 / 14.1; // assets/logo_ayumu.svg の viewBox
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -74,7 +76,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#000');
-scene.fog = new THREE.Fog('#000', 7, 15);
+scene.fog = new THREE.Fog('#000', 4.5, 11);
 // 映り込み用の暗いスタジオ（ソフトボックス数枚）。明るい部屋だと黒い塗装が銀色に見える
 function studioEnv() {
   const s = new THREE.Scene();
@@ -93,7 +95,7 @@ function studioEnv() {
 }
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(studioEnv(), 0.03).texture;
-scene.environmentIntensity = 1;
+scene.environmentIntensity = LIGHT;
 
 const camera = new THREE.PerspectiveCamera(34, 16 / 9, 0.05, 60);
 const H_FOV = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(17)) * (16 / 9));
@@ -113,11 +115,14 @@ function resize() {
   camera.fov = Math.min(75, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(H_FOV / 2) / camera.aspect)));
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => {
+  resize();
+  alignInk();
+});
 
 // ---------------------------------------------------------------- ライト
-scene.add(new THREE.HemisphereLight('#ffffff', '#202020', 0.25));
-const key = new THREE.DirectionalLight('#fff6e8', 2.6);
+scene.add(new THREE.HemisphereLight('#ffffff', '#202020', 0.25 * LIGHT));
+const key = new THREE.DirectionalLight('#fff6e8', 2.6 * LIGHT);
 key.position.set(-3.5, 7, 5);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
@@ -130,19 +135,30 @@ key.shadow.camera.far = 20;
 key.shadow.bias = -0.0004;
 key.shadow.radius = 4;
 scene.add(key);
-const rim = new THREE.DirectionalLight(ACCENT, 1.4); // KV のイエローで輪郭を拾う
+const rim = new THREE.DirectionalLight(ACCENT, 1.4 * LIGHT); // KV のイエローで輪郭を拾う
 rim.position.set(3, 2.2, -5);
 scene.add(rim);
-const rim2 = new THREE.DirectionalLight('#cfd8ff', 1.2);
+const rim2 = new THREE.DirectionalLight('#cfd8ff', 1.2 * LIGHT);
 rim2.position.set(-4, 2.5, -3);
 scene.add(rim2);
 const glow = new THREE.PointLight(ACCENT, 0, 3, 2); // カプセルの中から漏れる光
 scene.add(glow);
 
 // ---------------------------------------------------------------- 床と背景（KV）
+// 床は奥に向かって透明に消える円盤にし、背景の黒と地平線で境目が出ないようにする
+const groundFade = (() => {
+  const [c, ctx] = canvas(512, 512);
+  const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+  g.addColorStop(0, '#fff');
+  g.addColorStop(0.45, '#fff');
+  g.addColorStop(1, '#000');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  return tex(c, false);
+})();
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(40, 40),
-  new THREE.MeshStandardMaterial({ color: '#070707', roughness: 0.5, metalness: 0 })
+  new THREE.CircleGeometry(7, 96),
+  new THREE.MeshPhysicalMaterial({ color: '#040404', roughness: 0.32, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.35, alphaMap: groundFade, transparent: true, depthWrite: false })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
@@ -150,38 +166,80 @@ scene.add(ground);
 
 async function buildBackdrop() {
   const img = KV_IMG;
-  const W = 2400, Hh = 1400;
+  const R = 9, arc = 1.6, W = 2400;
+  const PPU = W / (R * arc); // 1 単位あたりのピクセル
+  const Hb = 8.4, Hh = Math.round(Hb * PPU), bottom = -0.6;
   const [c, ctx] = canvas(W, Hh);
-  const sy = img.height * SKIN.assets.kvCrop.top;
-  const sh = img.height * (SKIN.assets.kvCrop.bottom - SKIN.assets.kvCrop.top);
-  const dw = (img.width / sh) * Hh;
-  const dx = (W - dw) / 2;
-  // 左右は KV の端の列を引き伸ばして空のグラデーションをつなぐ
-  ctx.drawImage(img, 0, sy, 2, sh, 0, 0, dx + 2, Hh);
-  ctx.drawImage(img, img.width - 2, sy, 2, sh, dx + dw - 2, 0, dx + 2, Hh);
-  ctx.drawImage(img, 0, sy, img.width, sh, dx, 0, dw, Hh);
+  const yAt = (y) => Hh - (y - bottom) * PPU;
+  const xAt = (x) => W / 2 + x * PPU; // 背景の正面（ガチャの真後ろ）が x = 0
+  const K = (x0, y0, x1, y1) => [x0 * img.width, y0 * img.height, (x1 - x0) * img.width, (y1 - y0) * img.height];
+  const B = SKIN.assets.kvBackdrop;
+  const [fx0, fy0, fx1, fy1] = B.figure;
+  const fh = B.figureH * PPU, fw = (((fx1 - fx0) * img.width) / ((fy1 - fy0) * img.height)) * fh;
+  const top = B.figureY + B.figureH / 2, low = B.figureY - B.figureH / 2;
+  // 空: KV の左端の列（上が暗く地平線に向かって明るい）を、人物と同じ縦の位置・縮尺で横いっぱいに伸ばす
+  ctx.drawImage(img, ...K(0, fy0, 0.004, fy1), 0, yAt(top), W, fh);
+  ctx.drawImage(img, ...K(0, fy0, 0.004, fy0 + 0.002), 0, 0, W, yAt(top) + 1);
+  ctx.drawImage(img, ...K(0, fy1 - 0.002, 0.004, fy1), 0, yAt(low) - 1, W, yAt(0) - yAt(low) + 1);
+  // 人物: KV の写真をそのまま置き、縁だけぼかして空になじませる（足先・手先まで入る範囲）
+  const [oc, octx] = canvas(Math.round(fw), Math.round(fh));
+  octx.drawImage(img, ...K(fx0, fy0, fx1, fy1), 0, 0, fw, fh);
+  octx.globalCompositeOperation = 'destination-in';
+  const hx = octx.createLinearGradient(0, 0, fw, 0);
+  hx.addColorStop(0, 'rgba(0,0,0,0)');
+  hx.addColorStop(0.08, '#000');
+  hx.addColorStop(0.92, '#000');
+  hx.addColorStop(1, 'rgba(0,0,0,0)');
+  octx.fillStyle = hx;
+  octx.fillRect(0, 0, fw, fh);
+  const vy = octx.createLinearGradient(0, 0, 0, fh);
+  vy.addColorStop(0, 'rgba(0,0,0,0)');
+  vy.addColorStop(0.12, '#000');
+  vy.addColorStop(0.93, '#000');
+  vy.addColorStop(1, 'rgba(0,0,0,0)');
+  octx.fillStyle = vy;
+  octx.fillRect(0, 0, fw, fh);
+  ctx.drawImage(oc, xAt(B.figureX) - fw / 2, yAt(top));
+  // 街並み: KV 下端のシルエットを左右反転しながら横に並べ、下端を地平線（y=0）にそろえる
+  const [sx, sy, sw, sh] = K(0, B.skyline[0], 1, B.skyline[1]);
+  const th = B.skylineH * PPU, tw = (sw / sh) * th;
+  for (let i = -Math.ceil(W / tw / 2) - 1, k = 0; i * tw < W; i++, k++) {
+    const x = W / 2 + i * tw - tw / 2;
+    ctx.save();
+    if (k % 2) {
+      ctx.translate(x + tw, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, sx, sy, sw, sh, 0, yAt(0) - th, tw, th);
+    } else {
+      ctx.drawImage(img, sx, sy, sw, sh, x, yAt(0) - th, tw, th);
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, yAt(0) - 2, W, Hh);
+  // 中央に光を寄せる
   ctx.globalCompositeOperation = 'multiply';
-  const v = ctx.createRadialGradient(W / 2, Hh * 0.5, Hh * 0.15, W / 2, Hh * 0.5, W * 0.6);
-  v.addColorStop(0, '#9a9a9a');
-  v.addColorStop(1, '#1c1c1c');
+  const v = ctx.createRadialGradient(xAt(0.6), yAt(2.4), PPU * 0.8, xAt(0.6), yAt(2.4), W * 0.55);
+  v.addColorStop(0, '#a8a8a8');
+  v.addColorStop(1, '#1a1a1a');
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, W, Hh);
   ctx.globalCompositeOperation = 'source-over';
-  const fade = ctx.createLinearGradient(0, Hh * 0.82, 0, Hh);
-  fade.addColorStop(0, 'rgba(0,0,0,0)');
-  fade.addColorStop(1, '#000');
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, W, Hh);
+  // 地平線のすぐ上にうっすら光の帯（街の明かり）
+  const haze = ctx.createLinearGradient(0, yAt(0.9), 0, yAt(0.15));
+  haze.addColorStop(0, 'rgba(255,255,255,0)');
+  haze.addColorStop(1, 'rgba(255,255,255,.07)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, yAt(0.9), W, yAt(0.15) - yAt(0.9));
   // カメラを囲む曲面に貼る（低いアングルでも端が見えない）。内側から見るので左右反転を戻す
   const t = tex(c);
   t.repeat.x = -1;
   t.offset.x = 1;
-  const R = 9, arc = 1.6;
   const m = new THREE.Mesh(
-    new THREE.CylinderGeometry(R, R, (R * arc * Hh) / W, 96, 1, true, Math.PI - arc / 2, arc),
+    new THREE.CylinderGeometry(R, R, Hb, 96, 1, true, Math.PI - arc / 2, arc),
     new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, toneMapped: false, fog: false })
   );
-  m.position.set(0, (R * arc * Hh) / W / 2 - 0.6, 5.4);
+  m.position.set(0, bottom + Hb / 2, 5.4);
   scene.add(m);
   return m;
 }
@@ -249,9 +307,9 @@ async function buildMachine() {
   plate.castShadow = true;
   machine.add(plate);
   const logo = await logoImage(ACCENT);
-  const [lc, lctx] = canvas(680, 300);
-  lctx.drawImage(logo, 0, 0, 680, 300);
-  const logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.132), new THREE.MeshBasicMaterial({ map: tex(lc), transparent: true, toneMapped: false }));
+  const [lc, lctx] = canvas(Math.round(300 * LOGO_ASPECT), 300);
+  lctx.drawImage(logo, 0, 0, lc.width, lc.height);
+  const logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32 / LOGO_ASPECT), new THREE.MeshBasicMaterial({ map: tex(lc), transparent: true, toneMapped: false }));
   logoPlane.position.set(0, 1.19, 0.913);
   logoPlane.rotation.x = -0.035;
   machine.add(logoPlane);
@@ -313,8 +371,8 @@ async function buildMachine() {
     ctx.translate(lx, ly);
     ctx.rotate(0.1);
     ctx.fillStyle = ACCENT;
-    ctx.fillRect(-120, -48, 240, 96);
-    ctx.drawImage(logo, -100, -40, 200, 80);
+    ctx.fillRect(-128, -50, 256, 100);
+    ctx.drawImage(logo, -108, -108 / LOGO_ASPECT, 216, 216 / LOGO_ASPECT);
     ctx.restore();
     const map = tex(c);
     const decal = new THREE.Mesh(
@@ -421,7 +479,7 @@ async function capsuleTopTexture(bg, ink, labels = [], plasticRough = 0.16) {
   };
   const logo = await logoImage(ink);
   for (const u of [0.25, 0.75]) {
-    const [x, y, w, h] = px(u, 0.36, 0.38 * (34 / 15), 0.38);
+    const [x, y, w, h] = px(u, 0.36, 0.36 * LOGO_ASPECT, 0.36);
     ctx.drawImage(logo, x - w / 2, y - h / 2, w, h);
   }
   // 赤道寄りの細い文字帯
@@ -611,7 +669,7 @@ async function cardTexture(rank, serial) {
   ctx.fillText(p.en, 86, 1208);
   ctx.fillRect(84, 1250, W - 168, 4);
   const logo = await logoImage(theme.ink);
-  ctx.drawImage(logo, 84, 1280, 170, 75);
+  ctx.drawImage(logo, 84, 1284, 190, 190 / LOGO_ASPECT);
   ctx.textAlign = 'right';
   ctx.font = `900 24px ${LATIN}`;
   ctx.letterSpacing = '6px';
@@ -626,7 +684,7 @@ async function cardBackTexture(rank) {
   ctx.fillStyle = rank === 'C' ? '#0b0b0b' : ACCENT;
   ctx.fill();
   const logo = await logoImage(rank === 'C' ? ACCENT : '#0b0b0b');
-  ctx.drawImage(logo, W / 2 - 150, Hh / 2 - 66, 300, 132);
+  ctx.drawImage(logo, W / 2 - 160, Hh / 2 - 160 / LOGO_ASPECT, 320, 320 / LOGO_ASPECT);
   return tex(c);
 }
 const CARD_W = 0.56, CARD_H = 0.78;
@@ -750,16 +808,18 @@ function setState(s) {
   body.dataset.state = s;
 }
 
+let starting = false;
 async function start() {
+  if (starting) return;
   const res = lottery.draw(forced);
   forced = null;
   if (!res) {
     toast('景品がすべてなくなりました');
     return;
   }
-  setState('play');
   const isA = res.rank === 'A';
   const style = isA ? ['gold', 'gold'] : [['lime', 'black', 'white', 'chrome'][(Math.random() * 4) | 0], 'clear'];
+  starting = true;
   const cap = makeCapsule(style, true);
   cap.position.copy(ROLL_FROM);
   cap.visible = false;
@@ -772,10 +832,13 @@ async function start() {
   T.open = T.lift1 + shake;
   T.done = T.open + 0.95;
   seq = { t0: elapsed, res, cap, card, T, idleFrom: idlePose(elapsed), cues: new Set(), spin: Math.random() * 6 };
+  starting = false;
+  setState('play'); // seq を作ってから切り替える（カードの用意を待つ間に演出が走らないように）
   rays.material.uniforms.uColor.value.set(isA ? '#ffe680' : res.rank === 'B' ? '#ffffff' : ACCENT);
   document.getElementById('rRank').textContent = res.prize.label;
   document.getElementById('rName').textContent = res.prize.name;
   document.getElementById('rEn').textContent = res.prize.en;
+  alignInk();
   updateDebug();
 }
 
@@ -819,7 +882,7 @@ function updatePlay(t) {
   const tu = seg(t, T.turn0, T.turn1);
   knob.rotation.z = -Math.PI * 2 * E.inOut(tu);
   cue('ratchet', T.turn0, t, () => {
-    sfx.ratchet(T.turn1 - T.turn0, 8);
+    sfx.ratchet(T.turn1 - T.turn0, 12);
     sfx.rattle(T.turn1 - T.turn0);
   });
   const amp = Math.sin(Math.PI * seg(t, T.turn0, T.turn1 + 0.15)) * 0.035;
@@ -869,7 +932,7 @@ function updatePlay(t) {
     cap.position.copy(PRESENT).add(V(Math.sin(t * 70) * s * 0.12, Math.abs(Math.sin(t * 45)) * s * 0.08, 0));
     cap.quaternion.copy(qFace).multiply(q0.setFromEuler(new THREE.Euler(0, 0, Math.sin(t * 60) * s)));
     glow.position.copy(cap.position);
-    glow.intensity = Math.pow(k, 2) * (isA ? 3 : 1.6);
+    glow.intensity = Math.pow(k, 2) * (isA ? 3 : 1.6) * LIGHT;
     glow.color.set(isA ? '#ffd56a' : ACCENT);
     cue('rattleA', T.lift1, t, () => sfx.rattle(T.open - T.lift1));
   }
@@ -901,7 +964,7 @@ function updatePlay(t) {
     cap.userData.mats.forEach((m) => (m.opacity = fade));
     if (fade <= 0) cap.visible = false;
     glow.position.copy(PRESENT);
-    glow.intensity = (isA ? 3 : 2) * Math.exp(-(t - T.open) * 4) + 0.4;
+    glow.intensity = ((isA ? 3 : 2) * Math.exp(-(t - T.open) * 4) + 0.4) * LIGHT;
 
     // カードがせり上がって回転しながら正面で止まる
     const kc = seg(t, T.open + 0.02, T.done);
@@ -960,6 +1023,11 @@ function updateReset() {
     seq = null;
     resetT = null;
     setState('idle');
+    if (queued) {
+      forced = queued;
+      queued = null;
+      start();
+    }
   }
 }
 
@@ -991,8 +1059,25 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('pointerdown', (e) => {
-  if (!e.target.closest('a')) press();
+  if (!e.target.closest('a, button')) press();
 });
+// 右上の A/B/C: その賞で回す。結果表示中なら待機に戻してから回す
+let queued = null;
+document.querySelectorAll('.demo button').forEach((b) =>
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    b.blur();
+    if (document.getElementById('bwu-gate')) return;
+    sfx.unlock();
+    if (state === 'idle') {
+      forced = b.dataset.rank;
+      start();
+    } else if (state === 'result') {
+      queued = b.dataset.rank;
+      startReset();
+    }
+  })
+);
 
 let toastTimer;
 function toast(msg) {
@@ -1014,15 +1099,31 @@ function updateDebug() {
 }
 
 // ---------------------------------------------------------------- 起動
+// 書体ごとの字の左の余白を打ち消して、和文・欧文・数字の左端をそろえる
+function alignInk() {
+  const ctx = document.createElement('canvas').getContext('2d');
+  document.querySelectorAll('[data-ink]').forEach((el) => {
+    el.style.marginLeft = '0px';
+    const cs = getComputedStyle(el);
+    if (!el.textContent || cs.display === 'none') return;
+    ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    el.style.marginLeft = `${ctx.measureText(el.textContent[0]).actualBoundingBoxLeft}px`;
+  });
+}
 function fillText() {
   document.querySelectorAll('[data-text]').forEach((el) => (el.textContent = SKIN[el.dataset.text]));
   document.querySelectorAll('[data-logo]').forEach((el) => (el.innerHTML = LOGO_SVG));
   document.documentElement.style.setProperty('--accent', ACCENT);
 }
 
+// ?capture で開くと自動では進まず、window.__step(dt) で 1 フレームずつ進める（動画の書き出し用）
+const CAPTURE = new URLSearchParams(location.search).has('capture');
 const clock = new THREE.Clock();
 function loop() {
-  const dt = Math.min(clock.getDelta(), 1 / 20);
+  frame(Math.min(clock.getDelta(), 1 / 20));
+  requestAnimationFrame(loop);
+}
+function frame(dt) {
   elapsed += dt;
   if (state === 'idle') {
     const p = idlePose(elapsed);
@@ -1042,7 +1143,30 @@ function loop() {
   camera.position.copy(camPos);
   camera.lookAt(camAt);
   composer.render(dt);
-  requestAnimationFrame(loop);
+}
+
+function wavBase64(buf) {
+  const ch = buf.numberOfChannels, n = buf.length, sr = buf.sampleRate;
+  const view = new DataView(new ArrayBuffer(44 + n * ch * 2));
+  const str = (o, t) => [...t].forEach((c, i) => view.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF');
+  view.setUint32(4, 36 + n * ch * 2, true);
+  str(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, ch, true);
+  view.setUint32(24, sr, true);
+  view.setUint32(28, sr * ch * 2, true);
+  view.setUint16(32, ch * 2, true);
+  view.setUint16(34, 16, true);
+  str(36, 'data');
+  view.setUint32(40, n * ch * 2, true);
+  const data = [...Array(ch)].map((_, c) => buf.getChannelData(c));
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 2) view.setInt16(o, clamp(data[c][i], -1, 1) * 32767, true);
+  let bin = '';
+  const bytes = new Uint8Array(view.buffer);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 
 async function init() {
@@ -1051,6 +1175,7 @@ async function init() {
   fillText();
   await document.fonts.load('900 40px GachaJP', SKIN.titleJp);
   await document.fonts.ready;
+  alignInk();
   resize();
   await Promise.all([buildBackdrop(), buildMachine(), buildCapsuleMaterials()]);
   buildPile();
@@ -1058,7 +1183,16 @@ async function init() {
   camPos.copy(p.pos);
   camAt.copy(p.at);
   renderer.compile(scene, camera);
-  loop();
+  if (CAPTURE) {
+    window.__step = frame;
+    // 動画用の音: 演出の時計に合わせてオフラインで録り、WAV（base64）で返す
+    window.__audioStart = (seconds) => {
+      const base = elapsed;
+      sfx.useOffline(seconds, () => elapsed - base);
+    };
+    window.__audioWav = async () => wavBase64(await sfx.render());
+  }
+  else loop();
   setTimeout(() => body.classList.add('ready'), 150);
 }
 init();

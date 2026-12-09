@@ -31,9 +31,7 @@ body[data-state=result] .vignette{background:radial-gradient(ellipse at 50% 46%,
 .hud{color:var(--accent);transition:opacity .6s,transform .8s cubic-bezier(.2,.7,.1,1)}
 body:not([data-state=idle]) .hud{opacity:0}
 body:not([data-state=idle]) .hud.l{transform:translateX(-3vw)}
-body:not([data-state=idle]) .hud.r{transform:translateX(3vw)}
 .hud.l{position:fixed;left:4.2vw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:1.6vh}
-.hud.r{position:fixed;right:4.2vw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;text-align:right;gap:1.6vh}
 .logo{width:15vw;color:var(--accent)}
 .logo svg{width:100%;height:auto;display:block}
 .tjp{font:900 4.9vw/1 var(--jp);letter-spacing:-.03em;margin-top:1vh}
@@ -41,13 +39,13 @@ body:not([data-state=idle]) .hud.r{transform:translateX(3vw)}
 .date{font:900 4.4vw/1 var(--latin);letter-spacing:-.02em}
 .booth{font:900 1.05vw/1 var(--latin);letter-spacing:.5em;margin-right:-.5em}
 .boothjp{font:900 1.05vw/1 var(--jp);letter-spacing:.2em;color:#fff;opacity:.85}
-.rule{width:3.2vw;height:.35vh;background:var(--accent)}
-.pdate{display:none}
+.rule{width:3.2vw;height:.35vh;background:var(--accent);margin-top:1.4vh}
+.hud.l .date{margin-top:2.2vh}
 
 .press{position:fixed;left:50%;bottom:5.2vh;transform:translateX(-50%);display:flex;align-items:center;gap:1.1vw;
   font:900 1.15vw/1 var(--latin);letter-spacing:.5em;color:var(--ink);background:var(--accent);padding:1.25vh 1.6vw 1.25vh 2.1vw;border-radius:99px;
   box-shadow:0 0 0 0 rgba(227,222,43,.5);animation:pulse 2.2s infinite;transition:opacity .4s}
-.press kbd{font:900 .8vw/1 var(--latin);letter-spacing:.1em;border:.18vw solid var(--ink);border-radius:.4vw;padding:.5vh .7vw}
+.press kbd{font:900 .8vw/1 var(--latin);letter-spacing:.1em;border:.18vw solid var(--ink);border-radius:99px;padding:.55vh .9vw}
 body:not([data-state=idle]) .press{opacity:0;animation:none}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(227,222,43,.55)}70%{box-shadow:0 0 0 1.6vw rgba(227,222,43,0)}100%{box-shadow:0 0 0 0 rgba(227,222,43,0)}}
 
@@ -62,6 +60,11 @@ body[data-state=result] .result .rank{transform:none}
 .result .next b{font:900 1vw/1 var(--latin);letter-spacing:.4em;color:var(--accent);display:block;margin-bottom:.6vh}
 
 .flash{background:#fff;opacity:0}
+/* 右上の A/B/C（押すとその賞で回る。デモ・確認用） */
+.demo{position:fixed;top:2.4vh;right:1.6vw;display:flex;gap:6px;z-index:4}
+.demo button{width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.35);color:rgba(255,255,255,.7);
+  font:900 11px/1 var(--latin);cursor:pointer;padding:0;transition:background .2s,color .2s,border-color .2s}
+.demo button:hover{background:var(--accent);color:var(--ink);border-color:var(--accent)}
 .toast{position:fixed;left:50%;top:3vh;transform:translateX(-50%);font:700 13px/1 var(--jp);color:#000;background:var(--accent);padding:8px 14px;border-radius:99px;opacity:0;transition:opacity .3s}
 .debug{position:fixed;left:12px;bottom:12px;font:12px/1.6 ui-monospace,Consolas,monospace;color:#cfcfcf;background:rgba(0,0,0,.7);padding:10px 12px;border-radius:6px;display:none;white-space:pre}
 .loading{position:fixed;inset:0;display:grid;place-items:center;background:#000;color:var(--accent);font:900 12px/1 var(--latin);letter-spacing:.6em;transition:opacity .8s}
@@ -70,7 +73,7 @@ body.ready .loading{opacity:0}
 /* 縦長モニター */
 @media (max-aspect-ratio:1/1){
   .hud.l{top:5vh;bottom:auto;left:6vw;right:6vw;align-items:flex-start}
-  .hud.r{display:none}.pdate{display:block;margin-top:1vh}
+  .rule,.booth,.boothjp{display:none}
   .logo{width:34vw}.tjp{font-size:10vw}.ten{font-size:2vw}.date{font-size:9vw}.booth,.boothjp{font-size:2.2vw}
   .press{font-size:2.6vw;padding:1.2vh 3vw}.press kbd{font-size:1.8vw}
   .result{flex-direction:column;justify-content:space-between;padding:6vh 6vw}
@@ -91,23 +94,23 @@ body.ready .loading{opacity:0}
 
 <div class="hud l">
   <div class="logo" data-logo></div>
-  <div class="tjp" data-text="titleJp"></div>
-  <div class="ten" data-text="titleEn"></div>
-  <div class="date pdate" data-text="date"></div>
-</div>
-<div class="hud r">
-  <div class="date" data-text="date"></div>
+  <div class="tjp" data-text="titleJp" data-ink></div>
+  <div class="ten" data-text="titleEn" data-ink></div>
+  <div class="date" data-text="date" data-ink></div>
   <div class="rule"></div>
   <div class="booth" data-text="booth"></div>
   <div class="boothjp" data-text="boothJp"></div>
 </div>
 <div class="press">PRESS <kbd>SPACE</kbd></div>
+<div class="demo" aria-label="結果を選んで回す（デモ）">
+  <button data-rank="A">A</button><button data-rank="B">B</button><button data-rank="C">C</button>
+</div>
 
 <div class="result">
   <div>
-    <div class="rank" id="rRank"></div>
-    <div class="name" id="rName"></div>
-    <div class="en" id="rEn"></div>
+    <div class="rank" id="rRank" data-ink></div>
+    <div class="name" id="rName" data-ink></div>
+    <div class="en" id="rEn" data-ink></div>
   </div>
   <div class="next"><b>SPACE</b>スタッフが景品をお渡しします</div>
 </div>

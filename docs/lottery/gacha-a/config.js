@@ -16,8 +16,15 @@ export const SKIN = {
   assets: {
     logo: 'assets/logo_ayumu.svg', // fill="currentColor" の SVG
     kv: 'assets/kv_budokan.jpg',   // 公演キービジュアル（事務所確認前の仮素材）
-    // KV のうち背景に使う範囲（タイトルと日付を除いた写真部分、画像の高さに対する割合）
-    kvCrop: { top: 0.215, bottom: 0.895 },
+    // KV のうち背景に使う範囲（画像の幅・高さに対する割合）と、背景での置き方（単位はガチャ本体と同じ）
+    kvBackdrop: {
+      figure: [0, 0.207, 1, 0.72], // 人物の範囲 [左, 上, 右, 下]。この縦の範囲の左端の列が空のグラデーションになる
+      figureX: 2.3, // 右上の空に置く（ガチャの真後ろが 0）
+      figureY: 3.25,
+      figureH: 2.45,
+      skyline: [0.76, 0.9], // 街並みのシルエット
+      skylineH: 0.75,
+    },
   },
   prizes: {
     A: { label: 'A賞', name: 'ミーグリ参加券', en: 'MEET & GREET TICKET', stock: 10 },
