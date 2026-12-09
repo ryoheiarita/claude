@@ -153,12 +153,35 @@ key.shadow.normalBias = 0.03; // 床の縞模様（シャドウアクネ）を�
 key.shadow.radius = 4;
 scene.add(key);
 const rim = new THREE.DirectionalLight(ACCENT, 1.4 * LIGHT); // KV のイエローで輪郭を拾う
-rim.position.set(3, 2.2, -5);
+rim.position.set(3, 4, -5);
 scene.add(rim);
+// 奥からのライトも影を落とす（床が光の色に照らされているのに、本体の影が乗らないと不自然なため）
+function backShadow(light) {
+  light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  Object.assign(light.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 0.5, far: 20 });
+  light.shadow.bias = -0.0004;
+  light.shadow.normalBias = 0.03;
+  light.shadow.radius = 5;
+}
+backShadow(rim);
 const rim2 = new THREE.DirectionalLight('#cfd8ff', 1.2 * LIGHT);
-rim2.position.set(-4, 2.5, -3);
+rim2.position.set(-4, 4, -3);
 scene.add(rim2);
+backShadow(rim2);
 const glow = new THREE.PointLight(ACCENT, 0, 3, 2); // カプセルの中から漏れる光
+// 真上からのスポット。足元に光だまりを作り、本体・転がるカプセルの影を床に落とす
+const topLight = new THREE.SpotLight('#ffffff', 120 * LIGHT, 0, 0.42, 0.85, 2);
+topLight.position.set(0.4, 7.5, 1.6);
+topLight.target.position.set(0, 0, 0.6);
+topLight.castShadow = true;
+topLight.shadow.mapSize.set(2048, 2048);
+topLight.shadow.camera.near = 3;
+topLight.shadow.camera.far = 12;
+topLight.shadow.bias = -0.0003;
+topLight.shadow.normalBias = 0.02;
+topLight.shadow.radius = 6;
+scene.add(topLight, topLight.target);
 scene.add(glow);
 
 // ---------------------------------------------------------------- 床と背景（KV）
@@ -175,11 +198,28 @@ const groundFade = (() => {
 })();
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(7, 96),
-  new THREE.MeshPhysicalMaterial({ color: '#030303', roughness: 0.8, metalness: 0, envMapIntensity: 0.12, specularIntensity: 0.4, alphaMap: groundFade, transparent: true, depthWrite: false })
+  new THREE.MeshPhysicalMaterial({ color: '#1c1c1c', roughness: 0.82, metalness: 0, envMapIntensity: 0.12, specularIntensity: 0.4, alphaMap: groundFade, transparent: true, depthWrite: false })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
+// 台座の縁の接地影（床と接するところを柔らかく沈める）
+const contact = (() => {
+  const [c, ctx] = canvas(256, 256);
+  const g = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, 'rgba(0,0,0,.9)');
+  g.addColorStop(0.74, 'rgba(0,0,0,.85)');
+  g.addColorStop(0.84, 'rgba(0,0,0,.35)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8), new THREE.MeshBasicMaterial({ map: tex(c), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.002;
+  m.renderOrder = 1;
+  return m;
+})();
+scene.add(contact);
 
 // 背景は床から壁へ R でつながるホリゾント（角も地平線の線も出ない）。
 // 壁は平ら（壁に描いた水平な線がまっすぐ見える）。断面は「床 → 円弧 → 壁」で、
