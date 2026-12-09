@@ -61,10 +61,11 @@ export class Lottery {
     return Math.random() * (remB + remC) < remB ? 'B' : 'C';
   }
 
-  // force はデモ用（キー 1/2/3）。在庫が無ければ通常の抽選に戻す
+  // force はデモ用（右上の A/B/C）。在庫・履歴には数えず、いつでもその賞を出す
   draw(force) {
+    if (force) return { rank: force, serial: this.state.history.length + 1, prize: this.skin.prizes[force], demo: true };
     const now = Date.now();
-    const rank = force && this.remaining(force) > 0 ? force : this.pick(now);
+    const rank = this.pick(now);
     if (!rank) return null;
     this.state.issued[rank]++;
     this.state.history.push({ t: now, rank });

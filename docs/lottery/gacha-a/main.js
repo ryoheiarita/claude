@@ -174,6 +174,9 @@ rim2.position.set(-4, 4, -3);
 scene.add(rim2);
 backShadow(rim2);
 const glow = new THREE.PointLight(ACCENT, 0, 3, 2); // カプセルの中から漏れる光
+// 景品カードを正面から照らすライト（カメラの少し上・後ろに置き、カードが出てくるのに合わせて点ける）
+const cardLight = new THREE.SpotLight('#fff4e6', 0, 0, 0.5, 0.9, 2);
+scene.add(cardLight, cardLight.target);
 // 真上からのスポット。足元に光だまりを作り、本体・転がるカプセルの影を床に落とす
 const topLight = new THREE.SpotLight('#ffffff', 170 * LIGHT, 0, 0.42, 0.85, 2);
 topLight.position.set(0.4, 7.5, 1.6);
@@ -813,42 +816,51 @@ function buildPile() {
 }
 
 // ---------------------------------------------------------------- 景品カード
-async function cardTexture(rank, serial) {
+// 景品カードの仕上げ: A = ホログラムのキラカード、B = ゴールド（光る箔は文字と枠だけ）、C = グレーのつや消し
+// 色の絵（map）と、箔の部分だけ白く塗ったマスク（foil）を、同じ描き方で 2 枚作る
+const CARD_THEME = {
+  A: { bg: '#a9adb8', letter: '#0b0b0b', text: '#0b0b0b', frame: '#0b0b0b', sky: 0.3 },
+  B: { bg: '#c49f4b', letter: '#f1d27a', text: '#0b0b0b', frame: '#f1d27a', sky: 0.35 },
+  C: { bg: '#8e8f93', letter: '#151515', text: '#151515', frame: '#151515', sky: 0.4 },
+};
+const CARD_FOIL = {
+  A: { bg: '#fff', letter: '#000', text: '#000', frame: '#000' }, // 地がすべて箔
+  B: { bg: '#000', letter: '#fff', text: '#000', frame: '#fff' }, // 文字と枠だけ箔
+};
+async function cardTexture(rank, serial, foil = false) {
   const W = 1024, Hh = 1424;
   const [c, ctx] = canvas(W, Hh);
   const p = SKIN.prizes[rank];
-  const theme = {
-    A: { bg: '#0b0b0b', ink: ACCENT, sub: '#ffffff', frame: '#f3cf5c' },
-    B: { bg: '#f2f1ec', ink: '#0b0b0b', sub: '#0b0b0b', frame: '#0b0b0b' },
-    C: { bg: ACCENT, ink: '#0b0b0b', sub: '#0b0b0b', frame: '#0b0b0b' },
-  }[rank];
+  const theme = foil ? CARD_FOIL[rank] : CARD_THEME[rank];
   roundRect(ctx, 0, 0, W, Hh, 64);
   ctx.fillStyle = theme.bg;
   ctx.fill();
-  // 武道館 KV の写真を刷り込む
-  ctx.save();
-  roundRect(ctx, 0, 0, W, Hh, 64);
-  ctx.clip();
-  const [sx, sy, sw, sh] = kvPart('skyline');
-  const ph = Hh * 0.62, pw = Math.max(W, (sw / sh) * ph);
-  ctx.filter = 'grayscale(1) contrast(1.15)';
-  ctx.globalCompositeOperation = rank === 'A' ? 'screen' : 'multiply';
-  ctx.globalAlpha = rank === 'A' ? 0.32 : 0.75;
-  ctx.drawImage(KV_IMG, sx, sy, sw, sh, (W - pw) / 2, Hh * 0.04, pw, ph);
-  ctx.filter = 'none';
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-  const fade = ctx.createLinearGradient(0, ph * 0.62, 0, ph);
-  fade.addColorStop(0, theme.bg + '00');
-  fade.addColorStop(1, theme.bg);
-  ctx.fillStyle = fade;
-  ctx.fillRect(0, 0, W, Hh);
-  ctx.restore();
+  if (!foil) {
+    // 武道館の空と街並みを薄く刷り込む
+    ctx.save();
+    roundRect(ctx, 0, 0, W, Hh, 64);
+    ctx.clip();
+    const [sx, sy, sw, sh] = kvPart('skyline');
+    const ph = Hh * 0.62, pw = Math.max(W, (sw / sh) * ph);
+    ctx.filter = 'grayscale(1) contrast(1.15)';
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = theme.sky;
+    ctx.drawImage(KV_IMG, sx, sy, sw, sh, (W - pw) / 2, Hh * 0.04, pw, ph);
+    ctx.filter = 'none';
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    const fade = ctx.createLinearGradient(0, ph * 0.62, 0, ph);
+    fade.addColorStop(0, theme.bg + '00');
+    fade.addColorStop(1, theme.bg);
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, W, Hh);
+    ctx.restore();
+  }
   ctx.lineWidth = 6;
   ctx.strokeStyle = theme.frame;
   roundRect(ctx, 34, 34, W - 68, Hh - 68, 40);
   ctx.stroke();
-  ctx.fillStyle = theme.sub;
+  ctx.fillStyle = theme.text;
   ctx.textBaseline = 'alphabetic';
   ctx.font = `900 30px ${LATIN}`;
   ctx.letterSpacing = '10px';
@@ -857,7 +869,7 @@ async function cardTexture(rank, serial) {
   ctx.fillText(`No.${String(serial).padStart(4, '0')}`, W - 84, 124);
   ctx.textAlign = 'left';
   // 大きな等級の文字
-  ctx.fillStyle = theme.ink;
+  ctx.fillStyle = theme.letter;
   ctx.letterSpacing = '0px';
   ctx.font = `900 860px ${LATIN}`;
   ctx.textAlign = 'center';
@@ -866,41 +878,90 @@ async function cardTexture(rank, serial) {
   ctx.strokeText(rank, W / 2, 900);
   ctx.fillText(rank, W / 2, 900);
   ctx.textAlign = 'left';
+  ctx.fillStyle = theme.text;
   ctx.font = `900 92px ${JP}`;
   ctx.fillText(p.label, 84, 1060);
-  ctx.fillStyle = theme.sub;
   ctx.font = `900 64px ${JP}`;
   ctx.fillText(p.name, 84, 1150);
   ctx.font = `900 26px ${LATIN}`;
   ctx.letterSpacing = '9px';
   ctx.fillText(p.en, 86, 1208);
   ctx.fillRect(84, 1250, W - 168, 4);
-  const logo = await logoImage(theme.ink);
+  const logo = await logoImage(theme.text);
   ctx.drawImage(logo, 84, 1284, 190, 190 / LOGO_ASPECT);
   ctx.textAlign = 'right';
   ctx.font = `900 24px ${LATIN}`;
   ctx.letterSpacing = '6px';
   ctx.fillText(SKIN.titleEn, W - 84, 1310);
   ctx.fillText(SKIN.date, W - 84, 1346);
-  return tex(c);
+  return tex(c, !foil);
 }
 async function cardBackTexture(rank) {
   const W = 512, Hh = 712;
   const [c, ctx] = canvas(W, Hh);
   roundRect(ctx, 0, 0, W, Hh, 32);
-  ctx.fillStyle = rank === 'C' ? '#0b0b0b' : ACCENT;
+  ctx.fillStyle = CARD_THEME[rank].bg;
   ctx.fill();
-  const logo = await logoImage(rank === 'C' ? ACCENT : '#0b0b0b');
+  const logo = await logoImage(CARD_THEME[rank].text);
   ctx.drawImage(logo, W / 2 - 160, Hh / 2 - 160 / LOGO_ASPECT, 320, 320 / LOGO_ASPECT);
   return tex(c);
+}
+// ホログラムの模様（干渉色の厚み）とラメの粒。A賞のカードで使う
+let HOLO = null;
+function holoTextures() {
+  if (HOLO) return HOLO;
+  const N = 512;
+  const [hc, hctx] = canvas(N, N);
+  const img = hctx.createImageData(N, N);
+  const [gc, gctx] = canvas(N, N);
+  const gl = gctx.createImageData(N, N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const i = (y * N + x) * 4;
+      // 斜めの帯と、ゆるい波を重ねる（傾けると虹色が流れて見える）
+      const v = 0.5 + 0.25 * Math.sin((x + y) * 0.045) + 0.2 * Math.sin(x * 0.013 - y * 0.021 + Math.sin(y * 0.02) * 2) + (Math.random() - 0.5) * 0.08;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(0, Math.min(255, v * 255));
+      img.data[i + 3] = 255;
+      // ラメ: ところどころ、つるっと光る粒（粗さを下げる）
+      const r = Math.random() < 0.012 ? 0.02 : 0.38;
+      gl.data[i] = gl.data[i + 1] = gl.data[i + 2] = r * 255;
+      gl.data[i + 3] = 255;
+    }
+  }
+  hctx.putImageData(img, 0, 0);
+  gctx.putImageData(gl, 0, 0);
+  HOLO = { thickness: tex(hc, false), glitter: tex(gc, false) };
+  return HOLO;
+}
+function cardMaterial(rank, map, foil) {
+  const common = { map, transparent: true, alphaTest: 0.5 };
+  if (rank === 'A') {
+    const h = holoTextures();
+    return new THREE.MeshPhysicalMaterial({
+      ...common, metalness: 0.6, metalnessMap: foil, roughness: 1, roughnessMap: h.glitter,
+      iridescence: 1, iridescenceMap: foil, iridescenceIOR: 1.8, iridescenceThicknessRange: [120, 1100], iridescenceThicknessMap: h.thickness,
+      clearcoat: 0.6, clearcoatRoughness: 0.08, envMapIntensity: 1.4,
+    });
+  }
+  if (rank === 'B') {
+    return new THREE.MeshPhysicalMaterial({ ...common, metalness: 0.85, metalnessMap: foil, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.2, envMapIntensity: 1.1 });
+  }
+  return new THREE.MeshPhysicalMaterial({ ...common, metalness: 0, roughness: 0.68, clearcoat: 0.12, clearcoatRoughness: 0.4 });
 }
 const CARD_W = 0.56, CARD_H = 0.78;
 async function makeCard(rank, serial) {
   const g = new THREE.Group();
   const geo = new THREE.PlaneGeometry(CARD_W, CARD_H);
-  const common = { transparent: true, alphaTest: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12, envMapIntensity: 0.9 };
-  const front = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: await cardTexture(rank, serial), ...common }));
-  const back = new THREE.Mesh(geo, new THREE.MeshPhysicalMaterial({ map: await cardBackTexture(rank), ...common }));
+  const foil = CARD_FOIL[rank] ? await cardTexture(rank, serial, true) : null;
+  const front = new THREE.Mesh(geo, cardMaterial(rank, await cardTexture(rank, serial), foil));
+  // 背面: A は全面ホログラム、B は金の紙、C はグレー
+  const backFoil = rank === 'A' ? (() => {
+    const [c, ctx] = canvas(8, 8);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, 8, 8);
+    return tex(c, false);
+  })() : null;
+  const back = new THREE.Mesh(geo, cardMaterial(rank === 'B' ? 'C' : rank, await cardBackTexture(rank), backFoil));
   back.rotation.y = Math.PI;
   back.position.z = -0.002;
   g.add(front, back);
@@ -1156,7 +1217,8 @@ function updatePlay(t) {
   if (t >= T.lift1) {
     pose.pos.copy(POSE.reveal.pos);
     pose.at.copy(POSE.reveal.at);
-    if (isA) pose.pos.z -= 0.45 * E.inOut(seg(t, T.lift1, T.open)); // 溜めている間、カメラが少しずつ寄る
+    // 溜めている間はカメラが少しずつ寄り、開けたら引いてカード全体を見せる
+    if (isA) pose.pos.z -= 0.45 * E.inOut(seg(t, T.lift1, T.open)) * (1 - E.inOut(seg(t, T.open, T.done)));
   }
 
   // 6. パカッと開く
@@ -1189,6 +1251,7 @@ function updatePlay(t) {
     const drift = seg(t, T.open, T.open + 6);
     pose.pos.add(V(Math.sin(elapsed * 0.4) * 0.08, 0, -0.25 * E.out(drift)));
     if (t >= T.done && state === 'play') setState('result');
+    cardLight.intensity = 10 * LIGHT * E.out(seg(t, T.open, T.done));
     const shift = cardShift(pose.pos, seq.slot).multiplyScalar(E.inOut(seg(t, T.open, T.done + 0.4)));
     pose.pos.add(shift);
     pose.at.add(shift);
@@ -1279,6 +1342,7 @@ function updateReset() {
   seq.card.scale.setScalar(Math.max(0.001, f));
   seq.card.position.y += 0.01;
   rays.material.uniforms.uI.value *= 0.9;
+  cardLight.intensity *= 0.85;
   glow.intensity *= 0.9;
   bloom.strength = lerp(bloom.strength, 0.25, 0.08);
   if (k >= 1) {
@@ -1292,6 +1356,7 @@ function updateReset() {
     rays.visible = false;
     confetti.visible = false;
     glow.intensity = 0;
+    cardLight.intensity = 0;
     knob.rotation.z = 0;
     seq = null;
     resetT = null;
@@ -1441,6 +1506,10 @@ function frame(dt) {
   updateConfetti(dt);
   camera.position.copy(camPos);
   camera.lookAt(camAt);
+  if (cardLight.intensity > 0 && seq) {
+    cardLight.position.copy(camPos).add(V(0, 0.6, 0.6)); // カメラの少し上・後ろ
+    cardLight.target.position.copy(seq.card.position);
+  }
   composer.render(dt);
 }
 
