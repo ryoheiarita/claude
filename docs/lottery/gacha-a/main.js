@@ -167,46 +167,61 @@ const groundFade = (() => {
   const [c, ctx] = canvas(512, 512);
   const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
   g.addColorStop(0, '#fff');
-  g.addColorStop(0.45, '#fff');
-  g.addColorStop(1, '#000');
+  g.addColorStop(0.2, '#fff');
+  g.addColorStop(0.75, '#000');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 512);
   return tex(c, false);
 })();
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(7, 96),
-  new THREE.MeshPhysicalMaterial({ color: '#030303', roughness: 0.55, metalness: 0, envMapIntensity: 0.35, alphaMap: groundFade, transparent: true, depthWrite: false })
+  new THREE.MeshPhysicalMaterial({ color: '#030303', roughness: 0.8, metalness: 0, envMapIntensity: 0.12, specularIntensity: 0.4, alphaMap: groundFade, transparent: true, depthWrite: false })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
 // 背景は床から壁へ R でつながるホリゾント（角も地平線の線も出ない）。
-// 断面は「床 → 円弧 → 壁」で、テクスチャの縦は断面に沿った長さで割り当てる
-const CYC = { R: 9, c: 1.6, top: 8.5, z: 5.4, phi: 3.0, ppu: 150 };
-CYC.L = CYC.R - CYC.c + (Math.PI * CYC.c) / 2 + (CYC.top - CYC.c);
+// 壁は平ら（壁に描いた水平な線がまっすぐ見える）。断面は「床 → 円弧 → 壁」で、
+// テクスチャの縦は断面に沿った長さで割り当てる
+const CYC = { back: 3.6, front: 7, c: 1.6, top: 9, half: 16, ppu: 150 };
+CYC.F = CYC.front + CYC.back - CYC.c; // 床の長さ
+CYC.L = CYC.F + (Math.PI * CYC.c) / 2 + (CYC.top - CYC.c);
 // 高さ y（奥の円弧・壁の上）→ 断面に沿った長さ。y < 0 は床の上を手前へ
 function cycS(y) {
-  const { R, c } = CYC;
-  if (y < 0) return R - c + y;
-  if (y < c) return R - c + c * Math.acos(1 - y / c);
-  return R - c + (Math.PI * c) / 2 + (y - c);
+  const { F, c } = CYC;
+  if (y < 0) return F + y;
+  if (y < c) return F + c * Math.acos(1 - y / c);
+  return F + (Math.PI * c) / 2 + (y - c);
 }
 function cycGeometry() {
-  const { R, c, phi } = CYC;
-  const pts = [];
-  const n = 160;
-  for (let i = 0; i <= n; i++) {
-    const s = (i / n) * CYC.L; // 断面に沿って等間隔に点を置く（UV の縦 = 長さ）
-    let r, y;
-    if (s < R - c) [r, y] = [Math.max(0.001, s), 0];
-    else if (s < R - c + (Math.PI * c) / 2) {
-      const a = (s - (R - c)) / c;
-      [r, y] = [R - c + c * Math.sin(a), c - c * Math.cos(a)];
-    } else [r, y] = [R, c + (s - (R - c) - (Math.PI * c) / 2)];
-    pts.push(new THREE.Vector2(r, y));
+  const { back, front, c, half, F, L } = CYC;
+  const ns = 160, nx = 8;
+  const pos = [], uv = [], idx = [];
+  for (let j = 0; j <= ns; j++) {
+    const s = (j / ns) * L; // 断面に沿って等間隔（UV の縦 = 長さ）
+    let z, y;
+    if (s < F) [z, y] = [front - s, 0];
+    else if (s < F + (Math.PI * c) / 2) {
+      const a = (s - F) / c;
+      [z, y] = [-back + c - c * Math.sin(a), c - c * Math.cos(a)];
+    } else [z, y] = [-back, c + (s - F - (Math.PI * c) / 2)];
+    for (let i = 0; i <= nx; i++) {
+      pos.push(-half + (2 * half * i) / nx, y, z);
+      uv.push(i / nx, j / ns);
+    }
   }
-  return new THREE.LatheGeometry(pts, 192, Math.PI - phi / 2, phi);
+  for (let j = 0; j < ns; j++) {
+    for (let i = 0; i < nx; i++) {
+      const k = j * (nx + 1) + i;
+      idx.push(k, k + 1, k + nx + 1, k + 1, k + nx + 2, k + nx + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
 }
 
 async function buildBackdrop() {
@@ -214,9 +229,9 @@ async function buildBackdrop() {
   const B = SKIN.assets.kvBackdrop;
   const L = camera.aspect < 1 ? { ...B, ...B.portrait } : B; // 文字の置き方は画面の向きで変える
   const PPU = CYC.ppu;
-  const W = Math.round(CYC.R * CYC.phi * PPU), Hh = Math.round(CYC.L * PPU);
+  const W = Math.round(2 * CYC.half * PPU), Hh = Math.round(CYC.L * PPU);
   const [c, ctx] = canvas(W, Hh);
-  const X = (x) => W / 2 + x * PPU; // 奥の壁に沿った横位置（ガチャの真後ろが 0）
+  const X = (x) => W / 2 + x * PPU; // 横位置（ガチャの真後ろが 0）
   const Y = (y) => Hh - cycS(y) * PPU;
   // 画像の [sx, sx+sw] × 行 [r0, r1] を、高さ [yTop, yBot] × 横 [dx, dx+dw] へ。
   // 円弧の部分で伸び縮みが合うよう、細い帯に分けて貼る
@@ -268,13 +283,6 @@ async function buildBackdrop() {
     strip(ctx, plate, sx, edge, 0, 0.002, CYC.top, rowY(0), d0, d1 - d0);
     strip(ctx, plate, sx, edge, 0, B.groundRow + 0.04, rowY(0), rowY(B.groundRow + 0.04), d0, d1 - d0);
   }
-  // 2) 写真の上側（空と人物）。左右の端はぼかして空になじませる
-  {
-    const [oc, octx] = canvas(Math.round(pW), Hh);
-    strip(octx, plate, 0, plate.width, 0, B.groundRow + 0.04, rowY(0), rowY(B.groundRow + 0.04), 0, pW);
-    fade(octx, pW, Hh, 0.1, true);
-    ctx.drawImage(oc, px, 0);
-  }
   // 3) 地平線まわり（地平線の上の明るい空・街並み・地面）を、左右反転しながら横いっぱいに並べる。
   //    反転して並べると継ぎ目で絵がつながる。上端は空へなじませる
   {
@@ -284,8 +292,20 @@ async function buildBackdrop() {
       if (dx > W || dx + pW < 0) continue;
       strip(octx, plate, 0, plate.width, B.groundRow, 1, rowY(B.groundRow), rowY(1), dx, pW, i % 2 !== 0);
     }
-    fade(octx, W, Hh, [Y(rowY(B.groundRow)), Y(rowY(B.groundRow) - B.groundFeather)], false);
+    // 帯の一番上の行を上へ伸ばして空につなぐ（横に並べた分だけ明るさが変わっても段にならない）
+    const yb = Y(rowY(B.groundRow)) + 2;
+    const [sc, sctx] = canvas(W, Hh);
+    sctx.drawImage(oc, 0, yb, W, 1, 0, Y(rowY(B.groundRow) + B.skyBlend), W, yb - Y(rowY(B.groundRow) + B.skyBlend));
+    fade(sctx, W, Hh, [Y(rowY(B.groundRow) + B.skyBlend), yb], false);
+    ctx.drawImage(sc, 0, 0);
     ctx.drawImage(oc, 0, 0);
+  }
+  // 3') 写真の上側（空と人物）を最後に重ねる。左右の端はぼかして空になじませる
+  {
+    const [oc, octx] = canvas(Math.round(pW), Hh);
+    strip(octx, plate, 0, plate.width, 0, B.groundRow + 0.04, rowY(0), rowY(B.groundRow + 0.04), 0, pW);
+    fade(octx, pW, Hh, 0.1, true);
+    ctx.drawImage(oc, px, 0);
   }
   // 4) 街並みの足元から下は、R の途中で黒へ溶かす（床に地面の模様が出ないように）
   {
@@ -331,10 +351,8 @@ async function buildBackdrop() {
   }
 
   const map = tex(c);
-  map.repeat.x = -1; // 内側から見るので左右反転を戻す
-  map.offset.x = 1;
   const m = new THREE.Mesh(cycGeometry(), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, toneMapped: false, fog: false }));
-  m.position.set(0, -0.003, CYC.z); // 手前の床（円盤）と同じ高さにすると模様がちらつくので少し下げる
+  m.position.y = -0.003; // 手前の床（円盤）と同じ高さにすると模様がちらつくので少し下げる
   scene.add(m);
   return m;
 }

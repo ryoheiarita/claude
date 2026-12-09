@@ -28,6 +28,7 @@ export const SKIN = {
       horizon: 0.5, // この高さに合わせる（その下の地面は R の途中で黒へ溶かす）
       groundRow: 0.68, // この行から下（地平線の上の空・街並み・地面）を左右に並べてつなぐ
       groundFeather: 0.35,
+      skyBlend: 1.4, // 帯の上の行を空へ伸ばす高さ
       // 文字は待機画面でドームにかからない位置（左上と左下）。
       // stretchY: 壁を見下ろす角度で縦が縮んで見える分を補う
       title: { left: -3.85, top: 4.05, width: 2.3, stretchY: 1.06 },
