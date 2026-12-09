@@ -96,6 +96,8 @@ body[data-state=result] .result .what .mask:nth-child(2) .rise{transition-delay:
 .flash{background:#fff;opacity:0}
 /* 右上の A/B/C（押すとその賞で回る。デモ・確認用） */
 .demo{position:fixed;top:var(--m);right:var(--m);display:flex;gap:4px;z-index:4}
+.demo.types{right:calc(var(--m) + 3 * 28px + 2 * 4px + 14px)}
+.demo button.on{background:var(--accent);color:var(--ink);border-color:var(--accent)}
 .demo button{width:28px;height:28px;border-radius:3px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.35);color:rgba(255,255,255,.7);
   font:900 11px/1 var(--latin);cursor:pointer;padding:0;transition:background .2s,color .2s,border-color .2s}
 .demo button:hover{background:var(--accent);color:var(--ink);border-color:var(--accent)}
@@ -133,7 +135,10 @@ body.ready .loading{opacity:0}
   <div class="main"><span class="label">PRESS</span><kbd>SPACE</kbd><span class="arrow">→</span></div>
   <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
 </div>
-<div class="demo" aria-label="結果を選んで回す（デモ）">
+<div class="demo types" aria-label="文字の入れ方のパターン">
+  <button data-type="1">T1</button><button data-type="2">T2</button><button data-type="3">T3</button>
+</div>
+<div class="demo prizes" aria-label="結果を選んで回す（デモ）">
   <button data-rank="A">A</button><button data-rank="B">B</button><button data-rank="C">C</button>
 </div>
 

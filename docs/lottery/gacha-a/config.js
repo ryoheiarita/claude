@@ -30,13 +30,30 @@ export const SKIN = {
       groundRow: 0.68, // この行から下（地平線の上の空・街並み・地面）を左右に並べてつなぐ
       groundFeather: 0.35,
       skyBlend: 1.4, // 帯の上の行を空へ伸ばす高さ
-      // 文字のまとまり（日本武道館の下に、同じ横幅で日付）。左側で、待機画面の上下中央にそろえる。
-      // centerY は待機画面の中心が背景に当たる高さ。stretchY は壁を見下ろす角度で縦が縮んで見える分の補正
-      text: { left: -4.15, width: 1.95, centerY: 2.27, gap: 0.1, titleStretch: 1.06, dateStretch: 1.12 },
+      // 文字の入れ方のパターン（右上の T1〜T3、または URL の ?type=1〜3 で切り替え）。
+      // block: left（左端）・width（横幅）・centerY（上下の中心）。items を上から同じ横幅で積む。
+      // 待機画面の中心が背景に当たる高さは約 2.27、ドームは横 ±1.9 にかかる
+      stretch: { title: 1.06, date: 1.12 }, // 壁を見下ろす角度で縦が縮んで見える分の補正
+      gap: 0.1,
+      patterns: {
+        1: [{ left: -4.15, width: 1.95, centerY: 2.27, items: ['title', 'date'] }], // 左にまとめる
+        2: [
+          { left: -4.15, width: 1.95, centerY: 2.27, items: ['title'] }, // 左に日本武道館
+          { left: 2.2, width: 1.95, centerY: 2.27, items: ['date'] }, // 右に日付
+        ],
+        3: [
+          { left: -3.4, width: 6.8, centerY: 3.55, items: ['title'], stretch: { title: 1.0 } }, // KV のように大きく上下に
+          { left: -3.4, width: 6.8, centerY: 1.15, items: ['date'], stretch: { date: 1.3 } },
+        ],
+      },
       // 縦長モニターでは、KV と同じく文字をドームの上に中央でまとめる
       portrait: {
         plateX: 2.2,
-        text: { left: -1.75, width: 3.5, centerY: 5.75, gap: 0.14, titleStretch: 1.1, dateStretch: 1.12 },
+        patterns: {
+          1: [{ left: -1.75, width: 3.5, centerY: 5.75, items: ['title', 'date'] }],
+          2: [{ left: -1.75, width: 3.5, centerY: 5.75, items: ['title', 'date'] }],
+          3: [{ left: -2.6, width: 5.2, centerY: 5.6, items: ['title', 'date'] }],
+        },
       },
     },
   },

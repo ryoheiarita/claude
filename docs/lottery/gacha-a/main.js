@@ -118,9 +118,11 @@ function resize() {
 }
 let backdrop = null;
 let backdropPortrait = null;
-async function rebuildBackdrop() {
+// 文字の入れ方のパターン（URL の ?type=2 などでも指定できる）
+let textType = Number(new URLSearchParams(location.search).get('type')) || Number(localStorage.getItem('gacha:type')) || 1;
+async function rebuildBackdrop(force = false) {
   const portrait = camera.aspect < 1;
-  if (backdrop && portrait === backdropPortrait) return;
+  if (backdrop && portrait === backdropPortrait && !force) return;
   backdropPortrait = portrait;
   const next = await buildBackdrop();
   if (backdrop) {
@@ -342,13 +344,6 @@ async function buildBackdrop() {
     ctx.drawImage(sc, 0, 0);
     ctx.drawImage(oc, 0, 0);
   }
-  // 3') 写真の上側（空と人物）を最後に重ねる。左右の端はぼかして空になじませる
-  {
-    const [oc, octx] = canvas(Math.round(pW), Hh);
-    strip(octx, plate, 0, plate.width, 0, B.groundRow + 0.04, rowY(0), rowY(B.groundRow + 0.04), 0, pW);
-    fade(octx, pW, Hh, 0.1, true);
-    ctx.drawImage(oc, px, 0);
-  }
   // 4) 街並みの足元から下は、R の途中で黒へ溶かす（床に地面の模様が出ないように）
   {
     const g = ctx.createLinearGradient(0, Y(B.horizon), 0, Y(0.05));
@@ -382,18 +377,25 @@ async function buildBackdrop() {
     ctx.globalCompositeOperation = 'source-over';
   }
   // 7) KV の文字（日本武道館・日付）を背景に刷り込む
-  // 日付は日本武道館と同じ横幅ですぐ下に。まとまり全体の上下の中心を centerY にそろえる
-  const T = B.text;
-  const th = ((T.width * titleImg.height) / titleImg.width) * T.titleStretch;
-  const dh = ((T.width * dateImg.height) / dateImg.width) * T.dateStretch;
-  const top = T.centerY + (th + T.gap + dh) / 2;
-  for (const [img, y0, h] of [[titleImg, top, th], [dateImg, top - th - T.gap, dh]]) {
-    const [tc, tctx] = canvas(img.width, img.height);
-    tctx.fillStyle = ACCENT;
-    tctx.fillRect(0, 0, img.width, img.height);
-    tctx.globalCompositeOperation = 'destination-in';
-    tctx.drawImage(img, 0, 0);
-    strip(ctx, tc, 0, img.width, 0, 1, y0, y0 - h, X(T.left), T.width * PPU);
+  //    パターン（textType）ごとに、文字のまとまり（block）を置く。まとまりの中は上から順に、同じ横幅で積む
+  const imgs = { title: titleImg, date: dateImg };
+  const pattern = B.patterns[textType] ?? B.patterns[1];
+  for (const blk of pattern) {
+    const items = blk.items.map((key) => {
+      const img = imgs[key];
+      return { img, h: ((blk.width * img.height) / img.width) * (blk.stretch?.[key] ?? B.stretch[key]) };
+    });
+    const total = items.reduce((a, it) => a + it.h, 0) + B.gap * (items.length - 1);
+    let y0 = blk.centerY + total / 2;
+    for (const { img, h } of items) {
+      const [tc, tctx] = canvas(img.width, img.height);
+      tctx.fillStyle = ACCENT;
+      tctx.fillRect(0, 0, img.width, img.height);
+      tctx.globalCompositeOperation = 'destination-in';
+      tctx.drawImage(img, 0, 0);
+      strip(ctx, tc, 0, img.width, 0, 1, y0, y0 - h, X(blk.left), blk.width * PPU);
+      y0 -= h + B.gap;
+    }
   }
 
   const map = tex(c);
@@ -549,7 +551,8 @@ async function buildMachine() {
       const [x, yy] = at(u, y);
       drawLabel(ctx, kind, x, yy, h * kvAspect(kind) * PPU, h * PPU, rot, { border: 0.04 });
     };
-    sticker('poster', 0.845, 0.84, 0.62, -0.06); // 左側面: ポスター
+    sticker('skyline', 0.845, 0.86, 0.36, -0.06); // 左側面: 地平線の写真
+    sticker('title', 0.85, 1.12, 0.12, 0.04);
     sticker('title', 0.165, 0.98, 0.17, 0.08); // 右側面: タイトル帯
     sticker('date', 0.12, 0.52, 0.065, -0.05);
     // 丸いシール（日付）
@@ -606,7 +609,7 @@ const KV_PART = {
   poster: [0, 0, 1, 1], // ポスターまるごと
   title: [0, 0.015, 1, 0.2], // Ayumu Imazu / 日本武道館 / NIPPON BUDOKAN
   date: [0, 0.895, 1, 0.995], // 2027.01.31
-  photo: [0.04, 0.24, 0.96, 0.86], // 写真だけ
+  skyline: [0, 0.66, 1, 0.885], // 地平線の空と街並み（人物の足より下、日付より上）
 };
 function kvPart(kind) {
   const [x0, y0, x1, y1] = KV_PART[kind];
@@ -714,11 +717,11 @@ async function buildCapsuleMaterials() {
   const printed = async (bg, ink, labels, o = {}) =>
     phys({ ...(await capsuleTopTexture(bg, ink, labels, o.roughness ?? 0.16)), ...o, roughness: 1 });
   capsuleMats.top = {
-    lime: await printed(ACCENT, '#0b0b0b', ['title', 'poster']),
-    black: await printed('#111111', ACCENT, ['poster', 'title']),
-    white: await printed('#f0efea', '#0b0b0b', ['date', 'poster']),
+    lime: await printed(ACCENT, '#0b0b0b', ['title', 'date']),
+    black: await printed('#111111', ACCENT, ['date', 'title']),
+    white: await printed('#f0efea', '#0b0b0b', ['date', 'title']),
     chrome: await printed('#d8d8d8', '#0b0b0b', ['title', 'date'], { metalness: 1, roughness: 0.1 }),
-    gold: await printed('#f3cf5c', '#0b0b0b', ['poster', 'title'], { metalness: 1, roughness: 0.14 }),
+    gold: await printed('#f3cf5c', '#0b0b0b', ['title', 'date'], { metalness: 1, roughness: 0.14 }),
   };
   capsuleMats.bottom = {
     white: phys({ color: '#efeee9' }),
@@ -826,12 +829,12 @@ async function cardTexture(rank, serial) {
   ctx.save();
   roundRect(ctx, 0, 0, W, Hh, 64);
   ctx.clip();
-  const [sx, sy, sw, sh] = kvPart('photo');
-  const ph = Hh * 0.82, pw = (sw / sh) * ph;
+  const [sx, sy, sw, sh] = kvPart('skyline');
+  const ph = Hh * 0.62, pw = Math.max(W, (sw / sh) * ph);
   ctx.filter = 'grayscale(1) contrast(1.15)';
   ctx.globalCompositeOperation = rank === 'A' ? 'screen' : 'multiply';
   ctx.globalAlpha = rank === 'A' ? 0.32 : 0.75;
-  ctx.drawImage(KV_IMG, sx, sy, sw, sh, (W - pw) / 2, 0, pw, ph);
+  ctx.drawImage(KV_IMG, sx, sy, sw, sh, (W - pw) / 2, Hh * 0.04, pw, ph);
   ctx.filter = 'none';
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
@@ -1031,10 +1034,10 @@ async function start() {
   const card = await makeCard(res.rank, res.serial);
   card.visible = false;
   scene.add(card);
-  const shake = isA ? 0.95 : 0.5;
-  const T = { cam: 0.9, turn0: 0.3, turn1: 1.3, roll0: 1.25, roll1: 2.05, lift1: 2.8 };
-  T.open = T.lift1 + shake;
-  T.done = T.open + 0.95;
+  // 待ちを短く。B・C はすぐ開け、A賞だけ溜めてから開ける
+  const T = { cam: 0.55, turn0: 0.15, turn1: 0.8, roll0: 0.75, roll1: 1.3, lift1: 1.8 };
+  T.open = T.lift1 + (isA ? 1.7 : 0.12);
+  T.done = T.open + (isA ? 0.9 : 0.65);
   seq = { t0: elapsed, res, cap, card, T, idleFrom: idlePose(elapsed), cues: new Set(), spin: Math.random() * 6, slot: cardSlot() };
   starting = false;
   setState('play'); // seq を作ってから切り替える（カードの用意を待つ間に演出が走らないように）
@@ -1133,17 +1136,27 @@ function updatePlay(t) {
   // 5. 揺れて、光が漏れる
   if (t >= T.lift1 && t < T.open) {
     const k = seg(t, T.lift1, T.open);
-    const s = Math.pow(k, 1.6) * (isA ? 0.22 : 0.14);
+    const beat = isA ? 0.35 + 0.65 * Math.pow(Math.abs(Math.sin(k * k * Math.PI * 4)), 6) : 1; // だんだん間隔が詰まる鼓動
+    const s = Math.pow(k, 1.6) * (isA ? 0.26 : 0.14) * beat;
     cap.position.copy(PRESENT).add(V(Math.sin(t * 70) * s * 0.12, Math.abs(Math.sin(t * 45)) * s * 0.08, 0));
     cap.quaternion.copy(qFace).multiply(q0.setFromEuler(new THREE.Euler(0, 0, Math.sin(t * 60) * s)));
     glow.position.copy(cap.position);
-    glow.intensity = Math.pow(k, 2) * (isA ? 3 : 1.6) * LIGHT;
+    glow.intensity = Math.pow(k, 2) * (isA ? 4 * beat : 1.6) * LIGHT;
     glow.color.set(isA ? '#ffd56a' : ACCENT);
+    if (isA) {
+      // 開く前から光が漏れ出し、画面が少しずつ明るくなる
+      rays.visible = true;
+      rays.position.copy(PRESENT).add(V(0, 0, -0.3));
+      rays.scale.setScalar(lerp(0.08, 0.45, E.in(k)));
+      rays.material.uniforms.uI.value = 0.35 * k * k * beat;
+      bloom.strength = lerp(0.3, 0.75, k * k);
+    }
     cue('rattleA', T.lift1, t, () => sfx.rattle(T.open - T.lift1));
   }
   if (t >= T.lift1) {
     pose.pos.copy(POSE.reveal.pos);
     pose.at.copy(POSE.reveal.at);
+    if (isA) pose.pos.z -= 0.45 * E.inOut(seg(t, T.lift1, T.open)); // 溜めている間、カメラが少しずつ寄る
   }
 
   // 6. パカッと開く
@@ -1324,7 +1337,25 @@ addEventListener('pointerdown', (e) => {
 });
 // 右上の A/B/C: その賞で回す。結果表示中なら待機に戻してから回す
 let queued = null;
-document.querySelectorAll('.demo button').forEach((b) =>
+// 右上の T1〜T3: 背景の文字の入れ方を切り替える（選んだものは URL と端末に残す）
+function markType() {
+  document.querySelectorAll('.demo.types button').forEach((b) => b.classList.toggle('on', Number(b.dataset.type) === textType));
+}
+document.querySelectorAll('.demo.types button').forEach((b) =>
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    b.blur();
+    textType = Number(b.dataset.type);
+    localStorage.setItem('gacha:type', String(textType));
+    const u = new URL(location.href);
+    u.searchParams.set('type', String(textType));
+    history.replaceState(null, '', u);
+    markType();
+    rebuildBackdrop(true);
+  })
+);
+markType();
+document.querySelectorAll('.demo.prizes button').forEach((b) =>
   b.addEventListener('click', (e) => {
     e.stopPropagation();
     b.blur();
