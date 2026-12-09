@@ -45,6 +45,7 @@ export const SKIN = {
     B: { label: 'B賞', name: 'ピクチャーチケット', en: 'PICTURE TICKET', stock: 2000 },
     C: { label: 'C賞', name: '武道館ステッカー', en: 'BUDOKAN STICKER', stock: 1500 },
   },
+  sound: false, // 効果音を鳴らすか（いまはオフ。audio.js の音はそのまま残してある）
   // A賞を出し切る時間帯（当日の時刻）。開場時刻が決まったら差し替える
   aWindow: { start: '11:00', deadline: '16:00' },
 };

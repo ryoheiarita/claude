@@ -26,7 +26,7 @@ const E = {
 };
 
 const lottery = new Lottery(SKIN);
-const sfx = new Sfx();
+const sfx = new Sfx(SKIN.sound);
 
 // ---------------------------------------------------------------- 素材
 async function loadText(url) {
@@ -1239,7 +1239,7 @@ addEventListener('keydown', (e) => {
   } else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
     forced = 'ABC'[Number(e.code.slice(-1)) - 1];
     toast(`次の結果を ${SKIN.prizes[forced].label} に固定（デモ）`);
-  } else if (e.code === 'KeyM') {
+  } else if (e.code === 'KeyM' && SKIN.sound) {
     sfx.unlock();
     toast(sfx.toggleMute() ? '音: オフ' : '音: オン');
   } else if (e.code === 'KeyD') {
@@ -1390,7 +1390,7 @@ async function init() {
       const base = elapsed;
       sfx.useOffline(seconds, () => elapsed - base);
     };
-    window.__audioWav = async () => wavBase64(await sfx.render());
+    window.__audioWav = async () => (sfx.offline ? wavBase64(await sfx.render()) : null); // 音がオフなら null
   }
   else loop();
   setTimeout(() => body.classList.add('ready'), 150);

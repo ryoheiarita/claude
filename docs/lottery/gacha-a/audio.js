@@ -3,20 +3,23 @@
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12); // MIDI ノート番号 → Hz
 
 export class Sfx {
-  constructor() {
+  // enabled が false のときは AudioContext を作らない（各メソッドは ctx が無いと何もしない）
+  constructor(enabled = true) {
+    this.enabled = enabled;
     this.ctx = null;
     this.muted = false;
     this.clock = null; // 動画書き出し時は演出の時計に合わせる
   }
 
   unlock() {
-    if (this.offline) return;
+    if (!this.enabled || this.offline) return;
     if (!this.ctx) this.setup(new AudioContext());
     if (this.ctx.state === 'suspended') this.ctx.resume();
   }
 
   // 動画用: seconds 秒分をオフラインで録る。clock は演出側の経過秒を返す関数
   useOffline(seconds, clock) {
+    if (!this.enabled) return;
     this.offline = true;
     this.clock = clock;
     this.setup(new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000));
