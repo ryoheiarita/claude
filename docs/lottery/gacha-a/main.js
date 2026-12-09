@@ -1148,6 +1148,7 @@ function updateReset() {
 function press() {
   if (document.getElementById('bwu-gate')) return; // プロトタイプサイトのパスワード画面の間は回さない
   sfx.unlock();
+  if (state === 'idle') hitPress();
   if (state === 'idle') start();
   else if (state === 'result') startReset();
 }
@@ -1184,6 +1185,7 @@ document.querySelectorAll('.demo button').forEach((b) =>
     sfx.unlock();
     if (state === 'idle') {
       forced = b.dataset.rank;
+      hitPress();
       start();
     } else if (state === 'result') {
       queued = b.dataset.rank;
@@ -1192,6 +1194,12 @@ document.querySelectorAll('.demo button').forEach((b) =>
   })
 );
 
+// START ボタンのキーを一瞬沈ませる（押した手応え）
+function hitPress() {
+  const el = document.getElementById('press');
+  el.classList.add('hit');
+  setTimeout(() => el.classList.remove('hit'), 220);
+}
 let toastTimer;
 function toast(msg) {
   const el = document.getElementById('toast');
