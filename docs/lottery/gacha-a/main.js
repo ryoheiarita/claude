@@ -404,16 +404,17 @@ async function buildBackdrop() {
 }
 
 // ---------------------------------------------------------------- ガチャ本体
+// 本体の素材。映り込みが強すぎないよう、塗装は少しマットに、上塗り・ガラスの反射は控えめに
 const M = {
-  lacquer: new THREE.MeshPhysicalMaterial({ color: '#0d0d0e', roughness: 0.32, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 }),
-  chrome: new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.08, metalness: 1 }),
-  brushed: new THREE.MeshPhysicalMaterial({ color: '#2b2b2d', roughness: 0.36, metalness: 0.9 }),
-  accent: new THREE.MeshPhysicalMaterial({ color: ACCENT, roughness: 0.22, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05 }),
-  steel: new THREE.MeshPhysicalMaterial({ color: '#9a9a9e', roughness: 0.28, metalness: 1 }),
+  lacquer: new THREE.MeshPhysicalMaterial({ color: '#0d0d0e', roughness: 0.48, metalness: 0.1, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.55 }),
+  chrome: new THREE.MeshPhysicalMaterial({ color: '#e8e8e8', roughness: 0.24, metalness: 1, envMapIntensity: 0.6 }),
+  brushed: new THREE.MeshPhysicalMaterial({ color: '#2b2b2d', roughness: 0.45, metalness: 0.85, envMapIntensity: 0.6 }),
+  accent: new THREE.MeshPhysicalMaterial({ color: ACCENT, roughness: 0.42, metalness: 0.02, clearcoat: 0.35, clearcoatRoughness: 0.28, envMapIntensity: 0.55 }),
+  steel: new THREE.MeshPhysicalMaterial({ color: '#9a9a9e', roughness: 0.35, metalness: 1, envMapIntensity: 0.6 }),
   hole: new THREE.MeshBasicMaterial({ color: '#000' }),
   glass: new THREE.MeshPhysicalMaterial({
-    color: '#ffffff', roughness: 0.03, metalness: 0, transmission: 1, thickness: 0.06, ior: 1.5,
-    specularIntensity: 1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.3,
+    color: '#ffffff', roughness: 0.04, metalness: 0, transmission: 1, thickness: 0.06, ior: 1.5,
+    specularIntensity: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.05, envMapIntensity: 0.55,
   }),
 };
 
