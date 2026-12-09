@@ -186,6 +186,14 @@ export class Sfx {
     }
   }
 
+  // 殻が床に当たる（中空のプラスチックの「カツン」）
+  clack(k = 1) {
+    if (!this.ctx) return;
+    const t = this.now();
+    this.noise(t, { freq: 1700, q: 4, peak: 0.16 * k, decay: 0.03, wet: 0.15 });
+    this.tone(t, { freq: 330, to: 240, peak: 0.12 * k, decay: 0.06 });
+  }
+
   // 空気が動く（カメラの移動）
   whoosh() {
     if (!this.ctx) return;

@@ -1096,26 +1096,14 @@ function updatePlay(t) {
 
   // 6. パカッと開く
   if (t >= T.open) {
-    const k = seg(t, T.open, T.open + 0.7);
-    const e = E.out5(k);
     cue('open', T.open, t, () => {
       sfx.pop(res.rank);
       burst(PRESENT.clone().add(V(0, 0.05, 0)), res.rank);
-      cap.userData.mats.forEach((m) => {
-        m.transparent = true;
-        m.depthWrite = false;
-      });
+      openShells(cap, isA);
       rays.visible = true;
       if (isA) flash();
     });
-    const { top, bottom } = cap.userData;
-    top.position.set(-0.05 * e, 0.55 * e, -0.25 * e);
-    top.rotation.set(-1.9 * e, 0, 0.6 * e);
-    bottom.position.set(0.03 * e, -0.35 * e, -0.15 * e);
-    bottom.rotation.set(0.7 * e, 0, -0.3 * e);
-    const fade = 1 - seg(t, T.open + 0.25, T.open + 0.75);
-    cap.userData.mats.forEach((m) => (m.opacity = fade));
-    if (fade <= 0) cap.visible = false;
+    stepShells(t);
     glow.position.copy(PRESENT);
     glow.intensity = ((isA ? 3 : 2) * Math.exp(-(t - T.open) * 4) + 0.4) * LIGHT;
 
@@ -1142,6 +1130,55 @@ function updatePlay(t) {
   camAt.copy(pose.at);
 }
 
+// 開いたカプセルの殻: 消さずに、重力・床での跳ね返り・摩擦で動かし、自然に画面の外へ出す
+const GRAVITY = 7;
+const shells = [];
+function openShells(cap, isA) {
+  const { top, bottom } = cap.userData;
+  const rnd = (a) => (Math.random() - 0.5) * a;
+  const make = (obj, dome, v, w) => {
+    scene.attach(obj); // 見た目の位置を保ったままカプセルから切り離す
+    shells.push({ obj, dome, v, w, landed: false });
+  };
+  // 上の殻: パカっと跳ね上がり、回りながら奥へ落ちる
+  make(top, V(0, 1, 0), V(-0.35 + rnd(0.2), isA ? 2.6 : 2.2, -0.55), V(-7 + rnd(2), rnd(3), 2.5 + rnd(1)));
+  // 下の殻: そのまま床へ落ちて弾む
+  make(bottom, V(0, -1, 0), V(0.3 + rnd(0.15), 0.35, 0.2), V(3 + rnd(1), rnd(2), -2 + rnd(1)));
+}
+const _d = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+function stepShells(t) {
+  const dt = Math.min(1 / 20, Math.max(0, t - (seq.shellT ?? t)));
+  seq.shellT = t;
+  for (const sh of shells) {
+    const { obj, v, w } = sh;
+    v.y -= GRAVITY * dt;
+    obj.position.addScaledVector(v, dt);
+    _q.setFromEuler(new THREE.Euler(w.x * dt, w.y * dt, w.z * dt));
+    obj.quaternion.premultiply(_q);
+    // 殻のふくらみの向き（上向きなら縁で、下向きならふくらみで床に着く）
+    _d.copy(sh.dome).applyQuaternion(obj.quaternion);
+    const floorY = _d.y > 0 ? CAP_R * Math.sqrt(Math.max(0, 1 - _d.y * _d.y)) + 0.004 : CAP_R;
+    if (obj.position.y < floorY) {
+      obj.position.y = floorY;
+      if (v.y < -0.4 && !sh.landed) sfx.clack(Math.min(1, -v.y / 3));
+      if (v.y < -0.4) sh.landed = true;
+      v.y = -v.y * 0.32; // 跳ね返り
+      v.x *= 0.72;
+      v.z *= 0.72;
+      w.multiplyScalar(0.55);
+      // 伏せる・仰向けのどちらか近いほうへ寝かせる
+      _q.setFromUnitVectors(_d, _d.y > 0 ? UP : UP.clone().negate());
+      obj.quaternion.premultiply(new THREE.Quaternion().slerp(_q, Math.min(1, dt * 10)));
+    }
+  }
+}
+function clearShells() {
+  for (const sh of shells) scene.remove(sh.obj);
+  shells.length = 0;
+}
+
 let resetT = null;
 function startReset() {
   setState('reset');
@@ -1164,6 +1201,7 @@ function updateReset() {
   bloom.strength = lerp(bloom.strength, 0.25, 0.08);
   if (k >= 1) {
     scene.remove(seq.cap, seq.card);
+    clearShells();
     seq.card.userData.mats.forEach((m) => {
       m.map.dispose();
       m.dispose();
