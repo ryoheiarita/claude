@@ -467,19 +467,21 @@ async function buildMachine() {
     panel.rotation.x = Math.PI / 2; // 下向き
     panel.position.y = y;
     machine.add(panel);
-    const led = new THREE.MeshStandardMaterial({ color: WARM, emissive: WARM, emissiveIntensity: 1.2 * LIGHT });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.022, 12, 128), led);
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = y - 0.02;
-    machine.add(ring);
-    const diffuser = new THREE.Mesh(new THREE.CircleGeometry(0.2, 64), new THREE.MeshStandardMaterial({ color: WARM, emissive: WARM, emissiveIntensity: 0.8 * LIGHT }));
-    diffuser.rotation.x = Math.PI / 2;
-    diffuser.position.y = y - 0.008;
-    machine.add(diffuser);
-    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 8, 64), M.chrome);
-    bezel.rotation.x = Math.PI / 2;
-    bezel.position.y = y - 0.01;
-    machine.add(bezel);
+    // 点の LED を円周上に等間隔で並べる（照らす光は下のスポット 1 灯にまとめる）
+    const led = new THREE.MeshStandardMaterial({ color: WARM, emissive: WARM, emissiveIntensity: 3 * LIGHT });
+    const dotGeo = new THREE.SphereGeometry(0.026, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); // 下向きの半球
+    const rimGeo = new THREE.TorusGeometry(0.034, 0.007, 8, 32);
+    const N = 12, R = 0.44;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      const x = Math.cos(a) * R, z = Math.sin(a) * R;
+      const dot = new THREE.Mesh(dotGeo, led);
+      dot.position.set(x, y - 0.004, z);
+      const rim = new THREE.Mesh(rimGeo, M.chrome);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(x, y - 0.004, z);
+      machine.add(dot, rim);
+    }
     const domeLight = new THREE.SpotLight(WARM, 7.5 * LIGHT, 3.2, 1.15, 0.9, 2);
     domeLight.position.set(0, y - 0.05, 0);
     domeLight.target.position.set(0, 1.7, 0);
