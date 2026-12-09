@@ -10,6 +10,7 @@ import { Sfx } from './audio.js';
 
 const ACCENT = SKIN.colors.accent;
 const LIGHT = 0.75; // 光源の強さ（全体）
+const WARM = '#ffd2a0'; // ドーム内の照明の色（電球色寄り）
 const LATIN = '"Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif';
 const JP = '"GachaJP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Noto Sans JP","Meiryo",sans-serif';
 
@@ -138,9 +139,10 @@ addEventListener('resize', () => {
 
 // ---------------------------------------------------------------- ライト
 scene.add(new THREE.HemisphereLight('#ffffff', '#202020', 0.25 * LIGHT));
-const key = new THREE.DirectionalLight('#fff6e8', 2.6 * LIGHT);
+// 照明は「真上からのスポット」と「ドーム内の天井ライト」が主。左前のライトは影を落とさない弱い補助光
+const key = new THREE.DirectionalLight('#fff6e8', 0.9 * LIGHT);
 key.position.set(-3.5, 7, 5);
-key.castShadow = true;
+key.castShadow = false;
 key.shadow.mapSize.set(2048, 2048);
 key.shadow.camera.left = -3;
 key.shadow.camera.right = 3;
@@ -171,7 +173,7 @@ scene.add(rim2);
 backShadow(rim2);
 const glow = new THREE.PointLight(ACCENT, 0, 3, 2); // カプセルの中から漏れる光
 // 真上からのスポット。足元に光だまりを作り、本体・転がるカプセルの影を床に落とす
-const topLight = new THREE.SpotLight('#ffffff', 120 * LIGHT, 0, 0.42, 0.85, 2);
+const topLight = new THREE.SpotLight('#ffffff', 170 * LIGHT, 0, 0.42, 0.85, 2);
 topLight.position.set(0.4, 7.5, 1.6);
 topLight.target.position.set(0, 0, 0.6);
 topLight.castShadow = true;
@@ -431,11 +433,11 @@ function lathe(points, mat, segs = 128) {
 
 async function buildMachine() {
   // 胴体（下が広がる円錐台）
-  lathe([[0, 0], [1.0, 0], [1.03, 0.025], [1.03, 0.1], [0.99, 0.14], [0.9, 0.17], [0.87, 0.3], [0.82, 1.32], [0.845, 1.37], [0.845, 1.46], [0.8, 1.5], [0, 1.5]], M.lacquer);
+  lathe([[0, 0], [1.0, 0], [1.03, 0.025], [1.03, 0.1], [0.99, 0.14], [0.9, 0.17], [0.87, 0.3], [0.82, 1.32], [0.845, 1.37], [0.845, 1.46], [0.8, 1.5], [0, 1.5]], M.accent);
   // 首のクロームリング
   lathe([[0, 1.49], [0.83, 1.49], [0.84, 1.53], [0.79, 1.6], [0.74, 1.68], [0.71, 1.74], [0, 1.74]], M.chrome);
   // 胴体の帯（アクセント）
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.868, 0.012, 12, 160), M.accent);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.868, 0.012, 12, 160), M.lacquer);
   band.rotation.x = Math.PI / 2;
   band.position.y = 0.3;
   machine.add(band);
@@ -446,13 +448,55 @@ async function buildMachine() {
   machine.add(dome);
 
   // ふた
-  const lid = lathe([[0, 0.2], [0.18, 0.195], [0.42, 0.16], [0.62, 0.09], [0.74, 0.02], [0.76, -0.02], [0.72, -0.05], [0, -0.05]], M.lacquer);
+  const lid = lathe([[0, 0.2], [0.18, 0.195], [0.42, 0.16], [0.62, 0.09], [0.74, 0.02], [0.76, -0.02], [0.72, -0.05], [0, -0.05]], M.accent);
   lid.position.y = 3.18;
+  // ドームと本体の境目を一周するラインライト（首のクロームとガラスが接するところ）
+  {
+    const line = new THREE.Mesh(
+      new THREE.TorusGeometry(0.716, 0.009, 10, 192),
+      new THREE.MeshStandardMaterial({ color: WARM, emissive: WARM, emissiveIntensity: 1.6 * LIGHT })
+    );
+    line.rotation.x = Math.PI / 2;
+    line.position.y = 1.743;
+    machine.add(line);
+  }
+  // ドーム内の天井ライト（UFO キャッチャーの天井のように、ふたの裏から真下を照らす）
+  {
+    const y = 3.125;
+    const panel = new THREE.Mesh(new THREE.CircleGeometry(0.66, 96), M.lacquer);
+    panel.rotation.x = Math.PI / 2; // 下向き
+    panel.position.y = y;
+    machine.add(panel);
+    const led = new THREE.MeshStandardMaterial({ color: WARM, emissive: WARM, emissiveIntensity: 1.2 * LIGHT });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.022, 12, 128), led);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = y - 0.02;
+    machine.add(ring);
+    const diffuser = new THREE.Mesh(new THREE.CircleGeometry(0.2, 64), new THREE.MeshStandardMaterial({ color: WARM, emissive: WARM, emissiveIntensity: 0.8 * LIGHT }));
+    diffuser.rotation.x = Math.PI / 2;
+    diffuser.position.y = y - 0.008;
+    machine.add(diffuser);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 8, 64), M.chrome);
+    bezel.rotation.x = Math.PI / 2;
+    bezel.position.y = y - 0.01;
+    machine.add(bezel);
+    const domeLight = new THREE.SpotLight(WARM, 7.5 * LIGHT, 3.2, 1.15, 0.9, 2);
+    domeLight.position.set(0, y - 0.05, 0);
+    domeLight.target.position.set(0, 1.7, 0);
+    domeLight.castShadow = true; // カプセル同士に影を落とす
+    domeLight.shadow.mapSize.set(1024, 1024);
+    domeLight.shadow.camera.near = 0.05;
+    domeLight.shadow.camera.far = 2;
+    domeLight.shadow.bias = -0.0005;
+    domeLight.shadow.normalBias = 0.01;
+    domeLight.shadow.radius = 3;
+    machine.add(domeLight, domeLight.target);
+  }
   const lidRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.014, 12, 160), M.chrome);
   lidRing.rotation.x = Math.PI / 2;
   lidRing.position.y = 3.16;
   machine.add(lidRing);
-  const top = new THREE.Mesh(new THREE.SphereGeometry(0.085, 32, 16), M.accent);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.085, 32, 16), M.lacquer);
   top.position.y = 3.43;
   top.castShadow = true;
   machine.add(top);
@@ -482,7 +526,7 @@ async function buildMachine() {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 12, 96), M.lacquer);
   ring.position.z = 0.02;
   knob.add(ring);
-  const lever = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.075, 0.08, 4, 0.03), M.accent);
+  const lever = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.075, 0.08, 4, 0.03), M.lacquer);
   lever.position.z = 0.06;
   lever.castShadow = true;
   knob.add(lever);
@@ -510,11 +554,11 @@ async function buildMachine() {
     ctx.save();
     ctx.translate(dx, dy);
     ctx.rotate(0.2);
-    ctx.fillStyle = ACCENT;
+    ctx.fillStyle = '#0b0b0b';
     ctx.beginPath();
     ctx.arc(0, 0, 92, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#0b0b0b';
+    ctx.fillStyle = ACCENT;
     ctx.textAlign = 'center';
     ctx.font = `900 38px ${LATIN}`;
     ctx.fillText('01.31', 0, 6);
@@ -522,12 +566,12 @@ async function buildMachine() {
     ctx.fillText('NIPPON BUDOKAN', 0, -30);
     ctx.fillText('LIVE 2027', 0, 40);
     ctx.restore();
-    const logo = await logoImage('#0b0b0b');
+    const logo = await logoImage(ACCENT);
     const [lx, ly] = at(0.79, 0.5);
     ctx.save();
     ctx.translate(lx, ly);
     ctx.rotate(0.1);
-    ctx.fillStyle = ACCENT;
+    ctx.fillStyle = '#0b0b0b';
     ctx.fillRect(-128, -50, 256, 100);
     ctx.drawImage(logo, -108, -108 / LOGO_ASPECT, 216, 216 / LOGO_ASPECT);
     ctx.restore();
