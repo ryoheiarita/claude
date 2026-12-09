@@ -36,47 +36,59 @@ body:not([data-state=idle]) .hud.l{transform:translateX(-3vw)}
 .hud.l{position:fixed;left:var(--m);bottom:var(--m);display:flex;flex-direction:column;gap:1.2vh}
 .booth{font:900 1.05vw/1 var(--latin);letter-spacing:.5em;margin-right:-.5em}
 .boothjp{font:900 1.05vw/1 var(--jp);letter-spacing:.2em;color:#fff;opacity:.85}
-.rule{width:3.2vw;height:.35vh;background:var(--accent)}
 
-/* START ボタン（右下）。システマチックな構成: 番号付きのラベル行 → ヘアライン → 主ラベルとキー。四隅にトンボ */
-.press{position:fixed;right:var(--m);bottom:var(--m);width:clamp(260px,21vw,420px);padding:0;color:var(--ink);background:var(--accent);border-radius:3px;
-  font:900 1vw/1 var(--latin);overflow:visible;z-index:3;
+/* パネル（右下の START ボタンと結果で共通）。システマチックな構成:
+   番号付きのラベル行 → ヘアライン → 主ラベル（→ ヘアライン → 足元の行）。四隅にトンボ。
+   余白は --pad ひとつにそろえる（上下左右とも、ラベル行の「01」「READY」と同じ） */
+.panel{--fs:1vw;--pad:calc(var(--fs) * .72);position:fixed;right:var(--m);bottom:var(--m);width:clamp(260px,21vw,420px);color:var(--ink);background:var(--accent);
+  border-radius:3px;font:900 var(--fs)/1 var(--latin);z-index:3;
   clip-path:inset(-12px -12px -12px -12px);transition:clip-path .55s cubic-bezier(.7,0,.2,1)}
-.press .meta{display:flex;justify-content:space-between;align-items:center;padding:.9em 1.1em .75em;font:600 .62em/1 var(--mono);letter-spacing:.18em;text-transform:uppercase}
-.press .meta b{font-weight:800}
-.press .meta .st{display:flex;align-items:center;gap:.6em}
-.press .meta .st i{width:.62em;height:.62em;background:var(--ink);border-radius:1px;animation:blink 1.2s steps(1) infinite}
-.press .rule2{height:1px;margin:0 1.1em;background:rgba(10,10,10,.55)}
-.press .main{position:relative;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:1em;padding:1.05em 1.1em 1.15em;overflow:hidden}
-.press .label{font:900 1.85em/1 var(--latin);letter-spacing:.16em}
-.press kbd{position:relative;display:block;font:800 .62em/1 var(--mono);letter-spacing:.2em;padding:.85em 1.6em .85em 1.8em;border:2px solid var(--ink);border-radius:3px;
+.panel .meta{display:flex;justify-content:space-between;align-items:center;padding:var(--pad) var(--pad) calc(var(--pad) * .8);
+  font:600 calc(var(--fs) * .62)/1 var(--mono);letter-spacing:.18em;text-transform:uppercase}
+.panel .meta.foot{padding:calc(var(--pad) * .8) var(--pad) var(--pad)}
+.panel .meta .jp{font-family:var(--jp);font-weight:900;letter-spacing:.12em}
+.panel .meta b{font-weight:800}
+.panel .meta .st{display:flex;align-items:center;gap:.6em}
+.panel .meta .st i{width:.62em;height:.62em;background:var(--ink);border-radius:1px;animation:blink 1.2s steps(1) infinite}
+.panel .rule2{height:1px;margin:0 var(--pad);background:rgba(10,10,10,.55)}
+.panel .main{position:relative;padding:calc(var(--pad) * 1.3) var(--pad);overflow:hidden}
+/* トンボ（四隅の L 字） */
+.panel .crop{position:absolute;width:9px;height:9px;border:0 solid var(--accent);opacity:.9}
+.panel .crop.tl{left:-7px;top:-7px;border-left-width:1px;border-top-width:1px}
+.panel .crop.tr{right:-7px;top:-7px;border-right-width:1px;border-top-width:1px}
+.panel .crop.bl{left:-7px;bottom:-7px;border-left-width:1px;border-bottom-width:1px}
+.panel .crop.br{right:-7px;bottom:-7px;border-right-width:1px;border-bottom-width:1px}
+/* START ボタン */
+.press .main{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:var(--pad)}
+.press .label{font:900 calc(var(--fs) * 1.85)/1 var(--latin);letter-spacing:.16em;margin-right:-.16em}
+.press kbd{display:block;font:800 calc(var(--fs) * .62)/1 var(--mono);letter-spacing:.2em;padding:.85em 1.6em .85em 1.8em;border:2px solid var(--ink);border-radius:3px;
   box-shadow:0 3px 0 var(--ink);transition:transform .12s,box-shadow .12s,background .12s,color .12s}
-.press .arrow{font:900 1.3em/1 var(--latin);animation:nudge 2.4s cubic-bezier(.6,0,.2,1) infinite}
+.press .arrow{font:900 calc(var(--fs) * 1.3)/1 var(--latin);animation:nudge 2.4s cubic-bezier(.6,0,.2,1) infinite}
 /* 光の走査線（左 → 右へ一定間隔で流れる） */
 .press .main::after{content:"";position:absolute;top:0;bottom:0;left:-30%;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
   mix-blend-mode:soft-light;animation:scan 2.4s cubic-bezier(.6,0,.2,1) infinite}
-/* トンボ（四隅の L 字） */
-.press .crop{position:absolute;width:9px;height:9px;border:0 solid var(--accent);opacity:.9}
-.press .crop.tl{left:-7px;top:-7px;border-left-width:1px;border-top-width:1px}
-.press .crop.tr{right:-7px;top:-7px;border-right-width:1px;border-top-width:1px}
-.press .crop.bl{left:-7px;bottom:-7px;border-left-width:1px;border-bottom-width:1px}
-.press .crop.br{right:-7px;bottom:-7px;border-right-width:1px;border-bottom-width:1px}
 /* 押した瞬間: キーが沈んで反転 → 右へワイプして消える。待機に戻ると右からワイプして現れる */
 .press.hit kbd{transform:translateY(3px);box-shadow:0 0 0 var(--ink);background:var(--ink);color:var(--accent)}
 body:not([data-state=idle]) .press{clip-path:inset(-12px -12px -12px calc(100% + 12px));transition-delay:.12s}
+/* 結果（同じ右下の枠）。右からワイプして現れ、行ごとに下から出る */
+.result{clip-path:inset(-12px -12px -12px calc(100% + 12px))}
+body[data-state=result] .result{clip-path:inset(-12px -12px -12px -12px);transition-delay:.05s}
+.result .main{display:flex;align-items:flex-end;gap:calc(var(--pad) * 1.4)}
+.result .rank{font:900 calc(var(--fs) * 3.4)/.82 var(--jp);letter-spacing:-.03em}
+.result .what{display:flex;flex-direction:column;gap:calc(var(--pad) * .7);padding-bottom:.15em}
+.result .name{font:900 calc(var(--fs) * 1.15)/1.1 var(--jp)}
+.result .en{font:600 calc(var(--fs) * .62)/1 var(--mono);letter-spacing:.18em}
+.result .rise{display:block;transform:translateY(110%);transition:transform .6s cubic-bezier(.2,.8,.1,1)}
+.result .mask{display:block;overflow:hidden}
+body[data-state=result] .result .rise{transform:none}
+body[data-state=result] .result .mask:nth-child(1) .rise{transition-delay:.25s}
+body[data-state=result] .result .what .mask:nth-child(1) .rise{transition-delay:.35s}
+body[data-state=result] .result .what .mask:nth-child(2) .rise{transition-delay:.42s}
 @keyframes scan{0%{left:-30%}55%,100%{left:110%}}
 @keyframes nudge{0%,100%{transform:none}30%{transform:translateX(.35em)}55%{transform:none}}
 @keyframes blink{50%{opacity:0}}
 
 /* 結果 */
-.result{position:fixed;inset:0;display:flex;justify-content:space-between;align-items:center;padding:0 5vw;opacity:0;transition:opacity .5s}
-body[data-state=result] .result{opacity:1}
-.result .rank{color:var(--accent);font:900 9vw/.9 var(--jp);letter-spacing:-.04em;transform:translateY(2vh);transition:transform .9s cubic-bezier(.2,.8,.1,1)}
-.result .name{color:#fff;font:900 2.5vw/1.2 var(--jp);margin-top:2.2vh;letter-spacing:.02em}
-.result .en{color:var(--accent);font:900 .9vw/1 var(--latin);letter-spacing:.6em;margin-top:1.6vh}
-body[data-state=result] .result .rank{transform:none}
-.result .next{align-self:flex-end;margin-bottom:6vh;color:#fff;opacity:.75;font:700 1vw/1.6 var(--jp);letter-spacing:.2em;text-align:right}
-.result .next b{font:900 1vw/1 var(--latin);letter-spacing:.4em;color:var(--accent);display:block;margin-bottom:.6vh}
 
 .flash{background:#fff;opacity:0}
 /* 右上の A/B/C（押すとその賞で回る。デモ・確認用） */
@@ -92,11 +104,8 @@ body.ready .loading{opacity:0}
 /* 縦長モニター */
 @media (max-aspect-ratio:1/1){
   .booth,.boothjp{font-size:2.2vw}
-  .press{width:min(62vw,460px);font-size:clamp(13px,2.4vw,22px)}
+  .panel{--fs:clamp(13px,2.4vw,22px);width:min(62vw,460px)}
   .hud.l{bottom:calc(var(--m) + 2.4vw * 9)}
-  .result{flex-direction:column;justify-content:space-between;padding:6vh 6vw}
-  .result .rank{font-size:16vw}.result .name{font-size:5vw}.result .en{font-size:2vw}
-  .result .next{font-size:2.2vw;align-self:center;text-align:center;margin:0}.result .next b{font-size:2.2vw}
 }
 </style>
 <script src="../../gate.js"></script>
@@ -111,11 +120,10 @@ body.ready .loading{opacity:0}
 <div class="layer grain"></div>
 
 <div class="hud l">
-  <div class="rule"></div>
   <div class="booth" data-text="booth"></div>
   <div class="boothjp" data-text="boothJp"></div>
 </div>
-<div class="press" id="press">
+<div class="panel press" id="press">
   <div class="meta"><span><b>01</b>&nbsp;&nbsp;—&nbsp;&nbsp;START</span><span class="st"><i></i>READY</span></div>
   <div class="rule2"></div>
   <div class="main"><span class="label">PRESS</span><kbd>SPACE</kbd><span class="arrow">→</span></div>
@@ -125,13 +133,19 @@ body.ready .loading{opacity:0}
   <button data-rank="A">A</button><button data-rank="B">B</button><button data-rank="C">C</button>
 </div>
 
-<div class="result">
-  <div>
-    <div class="rank" id="rRank" data-ink></div>
-    <div class="name" id="rName" data-ink></div>
-    <div class="en" id="rEn" data-ink></div>
+<div class="panel result" id="result">
+  <div class="meta"><span><b>02</b>&nbsp;&nbsp;—&nbsp;&nbsp;RESULT</span><span class="st"><i></i><span id="rNo"></span></span></div>
+  <div class="rule2"></div>
+  <div class="main">
+    <span class="mask"><span class="rise rank" id="rRank"></span></span>
+    <span class="what">
+      <span class="mask"><span class="rise name" id="rName"></span></span>
+      <span class="mask"><span class="rise en" id="rEn"></span></span>
+    </span>
   </div>
-  <div class="next"><b>SPACE</b>スタッフが景品をお渡しします</div>
+  <div class="rule2"></div>
+  <div class="meta foot"><span>SPACE&nbsp;&nbsp;→&nbsp;&nbsp;NEXT</span><span class="jp">スタッフが景品をお渡しします</span></div>
+  <span class="crop tl"></span><span class="crop tr"></span><span class="crop bl"></span><span class="crop br"></span>
 </div>
 
 <div class="layer flash" id="flash"></div>

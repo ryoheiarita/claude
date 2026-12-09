@@ -991,6 +991,7 @@ async function start() {
   document.getElementById('rRank').textContent = res.prize.label;
   document.getElementById('rName').textContent = res.prize.name;
   document.getElementById('rEn').textContent = res.prize.en;
+  document.getElementById('rNo').textContent = `No.${String(res.serial).padStart(4, '0')}`;
   alignInk();
   updateDebug();
 }
