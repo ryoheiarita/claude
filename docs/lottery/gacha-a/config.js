@@ -22,21 +22,21 @@ export const SKIN = {
     kvDate: 'assets/kv_date.png', // 2027.01.31
     // 背景（ホリゾント）での置き方。単位はガチャ本体と同じ。横はガチャの真後ろが 0、高さは床が 0
     kvBackdrop: {
-      plateX: 2.3, // 写真の中心（人物が右上の空に来る）
-      plateH: 4.8, // 写真の高さ
+      // 人物の写真: 右側（ドームの右端〜画面の右端）の中央に人物が来る大きさ・位置
+      plateX: 3.1, // 写真の中心
+      plateH: 3.57, // 写真の高さ
       horizonRow: 0.83, // 写真のこの行（街並みの足元）を
-      horizon: 0.5, // この高さに合わせる（その下の地面は R の途中で黒へ溶かす）
+      horizon: 0.84, // この高さに合わせる（その下の地面は R の途中で黒へ溶かす）
       groundRow: 0.68, // この行から下（地平線の上の空・街並み・地面）を左右に並べてつなぐ
       groundFeather: 0.35,
       skyBlend: 1.4, // 帯の上の行を空へ伸ばす高さ
-      // 文字は待機画面でドームにかからない位置（左上と左下）。
-      // stretchY: 壁を見下ろす角度で縦が縮んで見える分を補う
-      title: { left: -3.85, top: 4.05, width: 2.3, stretchY: 1.06 },
-      date: { left: -3.85, top: 2.0, width: 1.75, stretchY: 1.32 },
+      // 文字のまとまり（日本武道館の下に、同じ横幅で日付）。左側で、待機画面の上下中央にそろえる。
+      // centerY は待機画面の中心が背景に当たる高さ。stretchY は壁を見下ろす角度で縦が縮んで見える分の補正
+      text: { left: -4.15, width: 1.95, centerY: 2.27, gap: 0.1, titleStretch: 1.06, dateStretch: 1.12 },
       // 縦長モニターでは、KV と同じく文字をドームの上に中央でまとめる
       portrait: {
-        title: { left: -1.75, top: 6.3, width: 3.5, stretchY: 1.1 },
-        date: { left: -1.35, top: 5.0, width: 2.7, stretchY: 1.15 },
+        plateX: 2.2,
+        text: { left: -1.75, width: 3.5, centerY: 5.75, gap: 0.14, titleStretch: 1.1, dateStretch: 1.12 },
       },
     },
   },

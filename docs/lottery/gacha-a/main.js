@@ -266,8 +266,8 @@ function cycGeometry() {
 
 async function buildBackdrop() {
   const [plate, titleImg, dateImg] = await Promise.all([SKIN.assets.kvPlate, SKIN.assets.kvTitle, SKIN.assets.kvDate].map(loadImage));
-  const B = SKIN.assets.kvBackdrop;
-  const L = camera.aspect < 1 ? { ...B, ...B.portrait } : B; // 文字の置き方は画面の向きで変える
+  const base = SKIN.assets.kvBackdrop;
+  const B = camera.aspect < 1 ? { ...base, ...base.portrait } : base; // 縦長モニター用の置き方で上書き
   const PPU = CYC.ppu;
   const W = Math.round(2 * CYC.half * PPU), Hh = Math.round(CYC.L * PPU);
   const [c, ctx] = canvas(W, Hh);
@@ -380,14 +380,18 @@ async function buildBackdrop() {
     ctx.globalCompositeOperation = 'source-over';
   }
   // 7) KV の文字（日本武道館・日付）を背景に刷り込む
-  for (const [img, at] of [[titleImg, L.title], [dateImg, L.date]]) {
+  // 日付は日本武道館と同じ横幅ですぐ下に。まとまり全体の上下の中心を centerY にそろえる
+  const T = B.text;
+  const th = ((T.width * titleImg.height) / titleImg.width) * T.titleStretch;
+  const dh = ((T.width * dateImg.height) / dateImg.width) * T.dateStretch;
+  const top = T.centerY + (th + T.gap + dh) / 2;
+  for (const [img, y0, h] of [[titleImg, top, th], [dateImg, top - th - T.gap, dh]]) {
     const [tc, tctx] = canvas(img.width, img.height);
     tctx.fillStyle = ACCENT;
     tctx.fillRect(0, 0, img.width, img.height);
     tctx.globalCompositeOperation = 'destination-in';
     tctx.drawImage(img, 0, 0);
-    const h = ((at.width * img.height) / img.width) * (at.stretchY ?? 1);
-    strip(ctx, tc, 0, img.width, 0, 1, at.top, at.top - h, X(at.left), at.width * PPU);
+    strip(ctx, tc, 0, img.width, 0, 1, y0, y0 - h, X(T.left), T.width * PPU);
   }
 
   const map = tex(c);
@@ -984,7 +988,7 @@ async function start() {
   const T = { cam: 0.9, turn0: 0.3, turn1: 1.3, roll0: 1.25, roll1: 2.05, lift1: 2.8 };
   T.open = T.lift1 + shake;
   T.done = T.open + 0.95;
-  seq = { t0: elapsed, res, cap, card, T, idleFrom: idlePose(elapsed), cues: new Set(), spin: Math.random() * 6 };
+  seq = { t0: elapsed, res, cap, card, T, idleFrom: idlePose(elapsed), cues: new Set(), spin: Math.random() * 6, slot: cardSlot() };
   starting = false;
   setState('play'); // seq を作ってから切り替える（カードの用意を待つ間に演出が走らないように）
   rays.material.uniforms.uColor.value.set(isA ? '#ffe680' : res.rank === 'B' ? '#ffffff' : ACCENT);
@@ -1125,6 +1129,9 @@ function updatePlay(t) {
     const drift = seg(t, T.open, T.open + 6);
     pose.pos.add(V(Math.sin(elapsed * 0.4) * 0.08, 0, -0.25 * E.out(drift)));
     if (t >= T.done && state === 'play') setState('result');
+    const shift = cardShift(pose.pos, seq.slot).multiplyScalar(E.inOut(seg(t, T.open, T.done + 0.4)));
+    pose.pos.add(shift);
+    pose.at.add(shift);
   }
 
   camPos.copy(pose.pos);
@@ -1178,6 +1185,20 @@ function stepShells(t) {
 function clearShells() {
   for (const sh of shells) scene.remove(sh.obj);
   shells.length = 0;
+}
+
+// 結果パネル（左、縦長では上）を除いた領域の中心を、画面上の位置（-1〜1）で返す
+function cardSlot() {
+  const r = document.getElementById('result').getBoundingClientRect();
+  const W = innerWidth, H = innerHeight;
+  if (camera.aspect < 1) return { nx: 0, ny: -((r.bottom + H) / 2 / H) * 2 + 1 };
+  return { nx: ((r.right + W) / 2 / W) * 2 - 1, ny: 0 };
+}
+// その位置にカードが見えるよう、カメラ（位置と注視点）を平行にずらす量
+function cardShift(pos, slot) {
+  const d = pos.distanceTo(CARD_AT);
+  const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  return V(-slot.nx * d * tv * camera.aspect, -slot.ny * d * tv, 0);
 }
 
 let resetT = null;
