@@ -115,9 +115,25 @@ function resize() {
   camera.fov = Math.min(75, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(H_FOV / 2) / camera.aspect)));
   camera.updateProjectionMatrix();
 }
+let backdrop = null;
+let backdropPortrait = null;
+async function rebuildBackdrop() {
+  const portrait = camera.aspect < 1;
+  if (backdrop && portrait === backdropPortrait) return;
+  backdropPortrait = portrait;
+  const next = await buildBackdrop();
+  if (backdrop) {
+    scene.remove(backdrop);
+    backdrop.geometry.dispose();
+    backdrop.material.map.dispose();
+    backdrop.material.dispose();
+  }
+  backdrop = next;
+}
 addEventListener('resize', () => {
   resize();
   alignInk();
+  rebuildBackdrop(); // 縦横が入れ替わったときだけ作り直す
 });
 
 // ---------------------------------------------------------------- ライト
@@ -133,6 +149,7 @@ key.shadow.camera.bottom = -1.5;
 key.shadow.camera.near = 1;
 key.shadow.camera.far = 20;
 key.shadow.bias = -0.0004;
+key.shadow.normalBias = 0.03; // 床の縞模様（シャドウアクネ）を防ぐ
 key.shadow.radius = 4;
 scene.add(key);
 const rim = new THREE.DirectionalLight(ACCENT, 1.4 * LIGHT); // KV のイエローで輪郭を拾う
@@ -158,88 +175,166 @@ const groundFade = (() => {
 })();
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(7, 96),
-  new THREE.MeshPhysicalMaterial({ color: '#040404', roughness: 0.32, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.35, alphaMap: groundFade, transparent: true, depthWrite: false })
+  new THREE.MeshPhysicalMaterial({ color: '#030303', roughness: 0.55, metalness: 0, envMapIntensity: 0.35, alphaMap: groundFade, transparent: true, depthWrite: false })
 );
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-async function buildBackdrop() {
-  const img = KV_IMG;
-  const R = 9, arc = 1.6, W = 2400;
-  const PPU = W / (R * arc); // 1 単位あたりのピクセル
-  const Hb = 8.4, Hh = Math.round(Hb * PPU), bottom = -0.6;
-  const [c, ctx] = canvas(W, Hh);
-  const yAt = (y) => Hh - (y - bottom) * PPU;
-  const xAt = (x) => W / 2 + x * PPU; // 背景の正面（ガチャの真後ろ）が x = 0
-  const K = (x0, y0, x1, y1) => [x0 * img.width, y0 * img.height, (x1 - x0) * img.width, (y1 - y0) * img.height];
-  const B = SKIN.assets.kvBackdrop;
-  const [fx0, fy0, fx1, fy1] = B.figure;
-  const fh = B.figureH * PPU, fw = (((fx1 - fx0) * img.width) / ((fy1 - fy0) * img.height)) * fh;
-  const top = B.figureY + B.figureH / 2, low = B.figureY - B.figureH / 2;
-  // 空: KV の左端の列（上が暗く地平線に向かって明るい）を、人物と同じ縦の位置・縮尺で横いっぱいに伸ばす
-  ctx.drawImage(img, ...K(0, fy0, 0.004, fy1), 0, yAt(top), W, fh);
-  ctx.drawImage(img, ...K(0, fy0, 0.004, fy0 + 0.002), 0, 0, W, yAt(top) + 1);
-  ctx.drawImage(img, ...K(0, fy1 - 0.002, 0.004, fy1), 0, yAt(low) - 1, W, yAt(0) - yAt(low) + 1);
-  // 人物: KV の写真をそのまま置き、縁だけぼかして空になじませる（足先・手先まで入る範囲）
-  const [oc, octx] = canvas(Math.round(fw), Math.round(fh));
-  octx.drawImage(img, ...K(fx0, fy0, fx1, fy1), 0, 0, fw, fh);
-  octx.globalCompositeOperation = 'destination-in';
-  const hx = octx.createLinearGradient(0, 0, fw, 0);
-  hx.addColorStop(0, 'rgba(0,0,0,0)');
-  hx.addColorStop(0.08, '#000');
-  hx.addColorStop(0.92, '#000');
-  hx.addColorStop(1, 'rgba(0,0,0,0)');
-  octx.fillStyle = hx;
-  octx.fillRect(0, 0, fw, fh);
-  const vy = octx.createLinearGradient(0, 0, 0, fh);
-  vy.addColorStop(0, 'rgba(0,0,0,0)');
-  vy.addColorStop(0.12, '#000');
-  vy.addColorStop(0.93, '#000');
-  vy.addColorStop(1, 'rgba(0,0,0,0)');
-  octx.fillStyle = vy;
-  octx.fillRect(0, 0, fw, fh);
-  ctx.drawImage(oc, xAt(B.figureX) - fw / 2, yAt(top));
-  // 街並み: KV 下端のシルエットを左右反転しながら横に並べ、下端を地平線（y=0）にそろえる
-  const [sx, sy, sw, sh] = K(0, B.skyline[0], 1, B.skyline[1]);
-  const th = B.skylineH * PPU, tw = (sw / sh) * th;
-  for (let i = -Math.ceil(W / tw / 2) - 1, k = 0; i * tw < W; i++, k++) {
-    const x = W / 2 + i * tw - tw / 2;
-    ctx.save();
-    if (k % 2) {
-      ctx.translate(x + tw, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(img, sx, sy, sw, sh, 0, yAt(0) - th, tw, th);
-    } else {
-      ctx.drawImage(img, sx, sy, sw, sh, x, yAt(0) - th, tw, th);
-    }
-    ctx.restore();
+// 背景は床から壁へ R でつながるホリゾント（角も地平線の線も出ない）。
+// 断面は「床 → 円弧 → 壁」で、テクスチャの縦は断面に沿った長さで割り当てる
+const CYC = { R: 9, c: 1.6, top: 8.5, z: 5.4, phi: 3.0, ppu: 150 };
+CYC.L = CYC.R - CYC.c + (Math.PI * CYC.c) / 2 + (CYC.top - CYC.c);
+// 高さ y（奥の円弧・壁の上）→ 断面に沿った長さ。y < 0 は床の上を手前へ
+function cycS(y) {
+  const { R, c } = CYC;
+  if (y < 0) return R - c + y;
+  if (y < c) return R - c + c * Math.acos(1 - y / c);
+  return R - c + (Math.PI * c) / 2 + (y - c);
+}
+function cycGeometry() {
+  const { R, c, phi } = CYC;
+  const pts = [];
+  const n = 160;
+  for (let i = 0; i <= n; i++) {
+    const s = (i / n) * CYC.L; // 断面に沿って等間隔に点を置く（UV の縦 = 長さ）
+    let r, y;
+    if (s < R - c) [r, y] = [Math.max(0.001, s), 0];
+    else if (s < R - c + (Math.PI * c) / 2) {
+      const a = (s - (R - c)) / c;
+      [r, y] = [R - c + c * Math.sin(a), c - c * Math.cos(a)];
+    } else [r, y] = [R, c + (s - (R - c) - (Math.PI * c) / 2)];
+    pts.push(new THREE.Vector2(r, y));
   }
+  return new THREE.LatheGeometry(pts, 192, Math.PI - phi / 2, phi);
+}
+
+async function buildBackdrop() {
+  const [plate, titleImg, dateImg] = await Promise.all([SKIN.assets.kvPlate, SKIN.assets.kvTitle, SKIN.assets.kvDate].map(loadImage));
+  const B = SKIN.assets.kvBackdrop;
+  const L = camera.aspect < 1 ? { ...B, ...B.portrait } : B; // 文字の置き方は画面の向きで変える
+  const PPU = CYC.ppu;
+  const W = Math.round(CYC.R * CYC.phi * PPU), Hh = Math.round(CYC.L * PPU);
+  const [c, ctx] = canvas(W, Hh);
+  const X = (x) => W / 2 + x * PPU; // 奥の壁に沿った横位置（ガチャの真後ろが 0）
+  const Y = (y) => Hh - cycS(y) * PPU;
+  // 画像の [sx, sx+sw] × 行 [r0, r1] を、高さ [yTop, yBot] × 横 [dx, dx+dw] へ。
+  // 円弧の部分で伸び縮みが合うよう、細い帯に分けて貼る
+  const strip = (target, img, sx, sw, r0, r1, yTop, yBot, dx, dw, flip = false) => {
+    for (let y = yTop; y > yBot; y -= 0.02) {
+      const y2 = Math.max(yBot, y - 0.02);
+      const ra = r0 + ((yTop - y) / (yTop - yBot)) * (r1 - r0);
+      const rb = r0 + ((yTop - y2) / (yTop - yBot)) * (r1 - r0);
+      const sy = ra * img.height, sh = Math.max(0.5, (rb - ra) * img.height);
+      const top = Y(y), h = Y(y2) - top + 0.6;
+      if (flip) {
+        target.save();
+        target.translate(dx + dw, 0);
+        target.scale(-1, 1);
+        target.drawImage(img, sx, sy, sw, sh, 0, top, dw, h);
+        target.restore();
+      } else {
+        target.drawImage(img, sx, sy, sw, sh, dx, top, dw, h);
+      }
+    }
+  };
+  const fade = (target, w, h, stops, horizontal) => {
+    target.globalCompositeOperation = 'destination-in';
+    const g = horizontal ? target.createLinearGradient(0, 0, w, 0) : target.createLinearGradient(0, stops[0], 0, stops[1]);
+    if (horizontal) {
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(stops, '#000');
+      g.addColorStop(1 - stops, '#000');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+    } else {
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, '#000');
+    }
+    target.fillStyle = g;
+    target.fillRect(0, 0, w, h);
+    target.globalCompositeOperation = 'source-over';
+  };
+
+  // KV 写真の置き方: 行 horizonRow が高さ horizon（街並みの足元）に来る
+  const ph = B.plateH, pW = (plate.width / plate.height) * ph * PPU;
+  const rowY = (r) => B.horizon + (B.horizonRow - r) * ph;
+  const px = X(B.plateX) - pW / 2;
   ctx.fillStyle = '#000';
-  ctx.fillRect(0, yAt(0) - 2, W, Hh);
-  // 中央に光を寄せる
+  ctx.fillRect(0, 0, W, Hh);
+
+  // 1) 空: 写真の左右の端の列を横に伸ばす（写真の上端より上は最上段の色のまま）
+  const edge = Math.round(plate.width * 0.015);
+  for (const [sx, d0, d1] of [[0, 0, X(B.plateX)], [plate.width - edge, X(B.plateX), W]]) {
+    strip(ctx, plate, sx, edge, 0, 0.002, CYC.top, rowY(0), d0, d1 - d0);
+    strip(ctx, plate, sx, edge, 0, B.groundRow + 0.04, rowY(0), rowY(B.groundRow + 0.04), d0, d1 - d0);
+  }
+  // 2) 写真の上側（空と人物）。左右の端はぼかして空になじませる
+  {
+    const [oc, octx] = canvas(Math.round(pW), Hh);
+    strip(octx, plate, 0, plate.width, 0, B.groundRow + 0.04, rowY(0), rowY(B.groundRow + 0.04), 0, pW);
+    fade(octx, pW, Hh, 0.1, true);
+    ctx.drawImage(oc, px, 0);
+  }
+  // 3) 地平線まわり（地平線の上の明るい空・街並み・地面）を、左右反転しながら横いっぱいに並べる。
+  //    反転して並べると継ぎ目で絵がつながる。上端は空へなじませる
+  {
+    const [oc, octx] = canvas(W, Hh);
+    for (let i = -6; i <= 6; i++) {
+      const dx = px + i * pW;
+      if (dx > W || dx + pW < 0) continue;
+      strip(octx, plate, 0, plate.width, B.groundRow, 1, rowY(B.groundRow), rowY(1), dx, pW, i % 2 !== 0);
+    }
+    fade(octx, W, Hh, [Y(rowY(B.groundRow)), Y(rowY(B.groundRow) - B.groundFeather)], false);
+    ctx.drawImage(oc, 0, 0);
+  }
+  // 4) 街並みの足元から下は、R の途中で黒へ溶かす（床に地面の模様が出ないように）
+  {
+    const g = ctx.createLinearGradient(0, Y(B.horizon), 0, Y(0.05));
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, '#000');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, Y(B.horizon), W, Hh);
+  }
+  // 5) 白黒写真として暗く落とす（中央を残して左右・上を沈める）
   ctx.globalCompositeOperation = 'multiply';
-  const v = ctx.createRadialGradient(xAt(0.6), yAt(2.4), PPU * 0.8, xAt(0.6), yAt(2.4), W * 0.55);
-  v.addColorStop(0, '#a8a8a8');
-  v.addColorStop(1, '#1a1a1a');
+  const v = ctx.createRadialGradient(X(0.4), Y(1.4), PPU * 1.2, X(0.4), Y(1.4), PPU * 7.5);
+  v.addColorStop(0, '#b0b0b0');
+  v.addColorStop(1, '#141414');
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, W, Hh);
   ctx.globalCompositeOperation = 'source-over';
-  // 地平線のすぐ上にうっすら光の帯（街の明かり）
-  const haze = ctx.createLinearGradient(0, yAt(0.9), 0, yAt(0.15));
-  haze.addColorStop(0, 'rgba(255,255,255,0)');
-  haze.addColorStop(1, 'rgba(255,255,255,.07)');
-  ctx.fillStyle = haze;
-  ctx.fillRect(0, yAt(0.9), W, yAt(0.15) - yAt(0.9));
-  // カメラを囲む曲面に貼る（低いアングルでも端が見えない）。内側から見るので左右反転を戻す
-  const t = tex(c);
-  t.repeat.x = -1;
-  t.offset.x = 1;
-  const m = new THREE.Mesh(
-    new THREE.CylinderGeometry(R, R, Hb, 96, 1, true, Math.PI - arc / 2, arc),
-    new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, toneMapped: false, fog: false })
-  );
-  m.position.set(0, bottom + Hb / 2, 5.4);
+  // 6) 粒子（写真のざらつきを、伸ばした空の部分にもそろえる）
+  {
+    const [nc, nctx] = canvas(256, 256);
+    const id = nctx.createImageData(256, 256);
+    for (let i = 0; i < id.data.length; i += 4) {
+      id.data[i] = id.data[i + 1] = id.data[i + 2] = 128 + (Math.random() - 0.5) * 70;
+      id.data[i + 3] = 255;
+    }
+    nctx.putImageData(id, 0, 0);
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = ctx.createPattern(nc, 'repeat');
+    ctx.fillRect(0, 0, W, Hh);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // 7) KV の文字（日本武道館・日付）を背景に刷り込む
+  for (const [img, at] of [[titleImg, L.title], [dateImg, L.date]]) {
+    const [tc, tctx] = canvas(img.width, img.height);
+    tctx.fillStyle = ACCENT;
+    tctx.fillRect(0, 0, img.width, img.height);
+    tctx.globalCompositeOperation = 'destination-in';
+    tctx.drawImage(img, 0, 0);
+    const h = ((at.width * img.height) / img.width) * (at.stretchY ?? 1);
+    strip(ctx, tc, 0, img.width, 0, 1, at.top, at.top - h, X(at.left), at.width * PPU);
+  }
+
+  const map = tex(c);
+  map.repeat.x = -1; // 内側から見るので左右反転を戻す
+  map.offset.x = 1;
+  const m = new THREE.Mesh(cycGeometry(), new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+  m.position.set(0, -0.003, CYC.z); // 手前の床（円盤）と同じ高さにすると模様がちらつくので少し下げる
   scene.add(m);
   return m;
 }
@@ -1177,7 +1272,7 @@ async function init() {
   await document.fonts.ready;
   alignInk();
   resize();
-  await Promise.all([buildBackdrop(), buildMachine(), buildCapsuleMaterials()]);
+  await Promise.all([rebuildBackdrop(), buildMachine(), buildCapsuleMaterials()]);
   buildPile();
   const p = idlePose(0);
   camPos.copy(p.pos);
@@ -1196,4 +1291,4 @@ async function init() {
   setTimeout(() => body.classList.add('ready'), 150);
 }
 init();
-window.__gacha = { lottery, press, setForced: (r) => (forced = r) };
+window.__gacha = { lottery, press, setForced: (r) => (forced = r), scene, ground };

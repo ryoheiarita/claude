@@ -193,35 +193,112 @@ export class Sfx {
     this.noise(t, { freq: 220, to: 520, q: 0.9, peak: 0.07, attack: 0.35, decay: 0.45 });
   }
 
-  // カプセルが開く → 当選
+  // ---- 楽器（倍音は整数倍だけにして、和音が濁らないようにする）
+  // 木琴・グロッケン系の短い音
+  pluck(t, n, { peak = 0.08, decay = 0.9, wet = 0.35 } = {}) {
+    const f = NOTE(n);
+    this.tone(t, { freq: f, peak, decay, wet });
+    this.tone(t, { freq: f * 2, peak: peak * 0.3, decay: decay * 0.5, wet });
+    this.tone(t, { freq: f * 3, peak: peak * 0.08, decay: decay * 0.25, wet });
+  }
+
+  // 金管（のこぎり波 2 本を少しだけずらし、フィルターの開きで吹き始めの明るさを出す）
+  brass(t, n, dur, { peak = 0.05, bright = 1, wet = 0.35 } = {}) {
+    const f = NOTE(n);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.04);
+    g.gain.setValueAtTime(peak * 0.85, t + Math.max(0.05, dur));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.35);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 0.7;
+    lp.frequency.setValueAtTime(400, t);
+    lp.frequency.exponentialRampToValueAtTime(2600 * bright, t + 0.06);
+    lp.frequency.exponentialRampToValueAtTime(1500 * bright, t + 0.3);
+    lp.connect(g);
+    this.out(g, wet);
+    for (const cents of [-3, 3]) {
+      const o = this.ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = f * Math.pow(2, cents / 1200);
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + dur + 0.4);
+    }
+  }
+
+  chord(t, notes, dur, o) {
+    notes.forEach((n) => this.brass(t, n, dur, o));
+  }
+
+  // 弦のパッド（ゆっくり立ち上がる）
+  pad(t, notes, dur, peak = 0.025) {
+    notes.forEach((n) => this.tone(t, { freq: NOTE(n), type: 'sawtooth', cutoff: 1100, peak, attack: 0.5, decay: dur, wet: 0.6 }));
+  }
+
+  timpani(t, n, peak = 0.5) {
+    const f = NOTE(n);
+    this.tone(t, { freq: f * 1.04, to: f, peak, decay: 1.1, wet: 0.3 });
+    this.tone(t, { freq: f * 2, peak: peak * 0.25, decay: 0.5 });
+    this.noise(t, { type: 'lowpass', freq: 260, peak: peak * 0.5, decay: 0.12 });
+  }
+
+  crash(t, peak = 0.06) {
+    this.noise(t, { type: 'highpass', freq: 4200, peak, attack: 0.005, decay: 2.4, wet: 0.5 });
+    this.noise(t, { freq: 7500, q: 1.2, peak: peak * 0.6, decay: 1.2, wet: 0.5 });
+  }
+
+  // カプセルが開く → 当選。すべてニ長調（D）
   pop(rank) {
     if (!this.ctx) return;
     const t = this.now();
     // パキッ（嵌合が外れる）＋ ポン（中空の胴鳴り）
-    this.noise(t, { type: 'highpass', freq: 2400, peak: 0.3, decay: 0.012 });
-    this.noise(t, { freq: 1300, q: 5, peak: 0.22, decay: 0.04, wet: 0.2 });
-    this.tone(t, { freq: 260, to: 130, peak: 0.28, decay: 0.14 });
-    // 重さのある着地（サブベース）
-    const isA = rank === 'A';
-    this.tone(t + 0.02, { freq: isA ? 62 : 70, to: isA ? 38 : 45, peak: isA ? 0.55 : 0.38, attack: 0.01, decay: isA ? 1.6 : 0.9 });
-    this.noise(t + 0.02, { type: 'lowpass', freq: 380, to: 120, peak: isA ? 0.25 : 0.15, decay: isA ? 1.2 : 0.6, wet: 0.4 });
-    // 低めのベル（基音＋金属的な倍音）
-    const chord = rank === 'A' ? [60, 64, 67, 72, 76] : rank === 'B' ? [62, 66, 69, 74] : [64, 67, 71, 76];
-    chord.forEach((n, i) => {
-      const f = NOTE(n - 12), tt = t + 0.1 + i * 0.065;
-      this.tone(tt, { freq: f, peak: 0.07, decay: 2.2, wet: 0.6 });
-      this.tone(tt, { freq: f * 2.76, peak: 0.018, decay: 0.7, wet: 0.6 });
-      this.tone(tt, { freq: f * 5.4, peak: 0.006, decay: 0.25, wet: 0.6 });
-    });
-    if (isA) {
-      // A賞: 低いパッドがふくらむ
-      [36, 43, 48, 52, 55].forEach((n, i) => {
-        const f = NOTE(n);
-        for (const det of [-4, 4]) {
-          this.tone(t + 0.35, { freq: f * Math.pow(2, det / 1200), type: 'sawtooth', cutoff: 900 + i * 150, peak: 0.035, attack: 0.5, decay: 2.6, wet: 0.5 });
-        }
-      });
-      this.noise(t + 0.35, { type: 'highpass', freq: 5000, peak: 0.03, attack: 0.4, decay: 1.6, wet: 0.6 });
+    this.noise(t, { type: 'highpass', freq: 2400, peak: 0.26, decay: 0.012 });
+    this.noise(t, { freq: 1300, q: 5, peak: 0.18, decay: 0.04, wet: 0.2 });
+    this.tone(t, { freq: NOTE(62), to: NOTE(50), peak: 0.22, decay: 0.12 });
+
+    if (rank === 'C') {
+      // ノーマル・ポジティブ: 明るい分散和音を軽く
+      this.tone(t + 0.02, { freq: NOTE(38), peak: 0.22, decay: 0.45 });
+      [74, 78, 81, 86].forEach((n, i) => this.pluck(t + 0.08 + i * 0.07, n, { peak: i === 3 ? 0.09 : 0.07, decay: i === 3 ? 1.2 : 0.6 }));
+      this.pad(t + 0.1, [62, 66, 69], 1.0, 0.012);
+      return;
     }
+
+    if (rank === 'B') {
+      // 称賛: 金管の「タ・ダーン！」＋ 上がっていく分散和音
+      this.tone(t + 0.02, { freq: NOTE(38), peak: 0.32, decay: 0.8 });
+      this.chord(t + 0.06, [62, 66, 69], 0.12, { peak: 0.035 });
+      this.brass(t + 0.06, 69, 0.12, { peak: 0.05, bright: 1.2 });
+      this.chord(t + 0.26, [50, 62, 66, 69], 1.3, { peak: 0.035 });
+      this.brass(t + 0.26, 74, 1.3, { peak: 0.055, bright: 1.2 });
+      [74, 78, 81, 86, 90].forEach((n, i) => this.pluck(t + 0.3 + i * 0.06, n, { peak: 0.06, decay: 1.0 }));
+      this.crash(t + 0.26, 0.035);
+      this.pad(t + 0.3, [50, 57, 62, 66], 1.8, 0.016);
+      return;
+    }
+
+    // A: 壮大。B♭ → C → D と上がって、D で大きく開く
+    this.tone(t + 0.02, { freq: NOTE(26), peak: 0.5, attack: 0.01, decay: 2.2 });
+    this.noise(t + 0.02, { type: 'lowpass', freq: 300, to: 90, peak: 0.2, decay: 1.4, wet: 0.4 });
+    const steps = [
+      [0.15, [46, 58, 62, 65], 65, 34], // B♭
+      [0.6, [48, 60, 64, 67], 67, 36], // C
+    ];
+    for (const [dt, ch, mel, low] of steps) {
+      this.chord(t + dt, ch, 0.38, { peak: 0.03 });
+      this.brass(t + dt, mel, 0.38, { peak: 0.05, bright: 1.2 });
+      this.timpani(t + dt, low, 0.4);
+    }
+    const D = t + 1.05;
+    this.timpani(D, 38, 0.55);
+    this.crash(D, 0.07);
+    this.chord(D, [50, 57, 62, 66, 69], 2.6, { peak: 0.032 });
+    this.brass(D, 69, 0.2, { peak: 0.055, bright: 1.3 }); // A
+    this.brass(D + 0.25, 74, 2.4, { peak: 0.06, bright: 1.3 }); // → 高い D を長く
+    this.pad(D, [38, 50, 57, 62, 66, 69, 74], 3.2, 0.018);
+    [74, 78, 81, 86, 90, 93, 98].forEach((n, i) => this.pluck(D + 0.3 + i * 0.07, n, { peak: 0.05, decay: 1.4, wet: 0.5 }));
+    this.tone(D, { freq: NOTE(26), peak: 0.35, attack: 0.02, decay: 2.6 });
   }
 }

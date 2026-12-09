@@ -26,6 +26,9 @@ python3 -m http.server 8765
 - `main.js` … 3D の演出（待機 → ハンドル → 取り出し口 → カプセルが開く → 景品カード）
 - `audio.js` … 効果音（WebAudio で合成。音源ファイルなし）
 - `vendor/three/` … three.js r187（同梱。ネット不要）
+- `tools/build_kv_assets.py` … KV から背景用の素材（文字を消した写真 `kv_plate.jpg`、文字 `kv_title.png`・`kv_date.png`）を作る。腕で隠れた「道」のしんにょう・「武」の点・U は描き足している。KV を差し替えたら `python3 tools/build_kv_assets.py`
+- 背景は床から壁へ R でつながるホリゾント。写真・街並み・文字の置き方は `config.js` の `kvBackdrop`（縦長モニター用の配置もある）
+- `video/` … 獲得までの動画（`?capture` で 1 フレームずつ書き出し、音も同期）
 - `assets/NotoSansJP-Black-subset.woff2` … 画面で使う文字だけのサブセット。文言を変えたら作り直す
 
 ## 仮のもの・未確定

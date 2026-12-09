@@ -31,16 +31,10 @@ body[data-state=result] .vignette{background:radial-gradient(ellipse at 50% 46%,
 .hud{color:var(--accent);transition:opacity .6s,transform .8s cubic-bezier(.2,.7,.1,1)}
 body:not([data-state=idle]) .hud{opacity:0}
 body:not([data-state=idle]) .hud.l{transform:translateX(-3vw)}
-.hud.l{position:fixed;left:4.2vw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:1.6vh}
-.logo{width:15vw;color:var(--accent)}
-.logo svg{width:100%;height:auto;display:block}
-.tjp{font:900 4.9vw/1 var(--jp);letter-spacing:-.03em;margin-top:1vh}
-.ten{font:900 .95vw/1 var(--latin);letter-spacing:.95em;margin-right:-.95em}
-.date{font:900 4.4vw/1 var(--latin);letter-spacing:-.02em}
+.hud.l{position:fixed;left:4.2vw;bottom:6.2vh;display:flex;flex-direction:column;gap:1.4vh}
 .booth{font:900 1.05vw/1 var(--latin);letter-spacing:.5em;margin-right:-.5em}
 .boothjp{font:900 1.05vw/1 var(--jp);letter-spacing:.2em;color:#fff;opacity:.85}
-.rule{width:3.2vw;height:.35vh;background:var(--accent);margin-top:1.4vh}
-.hud.l .date{margin-top:2.2vh}
+.rule{width:3.2vw;height:.35vh;background:var(--accent)}
 
 .press{position:fixed;left:50%;bottom:5.2vh;transform:translateX(-50%);display:flex;align-items:center;gap:1.1vw;
   font:900 1.15vw/1 var(--latin);letter-spacing:.5em;color:var(--ink);background:var(--accent);padding:1.25vh 1.6vw 1.25vh 2.1vw;border-radius:99px;
@@ -72,9 +66,8 @@ body.ready .loading{opacity:0}
 
 /* 縦長モニター */
 @media (max-aspect-ratio:1/1){
-  .hud.l{top:5vh;bottom:auto;left:6vw;right:6vw;align-items:flex-start}
-  .rule,.booth,.boothjp{display:none}
-  .logo{width:34vw}.tjp{font-size:10vw}.ten{font-size:2vw}.date{font-size:9vw}.booth,.boothjp{font-size:2.2vw}
+  .hud.l{left:6vw;bottom:12vh}
+  .booth,.boothjp{font-size:2.2vw}
   .press{font-size:2.6vw;padding:1.2vh 3vw}.press kbd{font-size:1.8vw}
   .result{flex-direction:column;justify-content:space-between;padding:6vh 6vw}
   .result .rank{font-size:16vw}.result .name{font-size:5vw}.result .en{font-size:2vw}
@@ -93,10 +86,6 @@ body.ready .loading{opacity:0}
 <div class="layer grain"></div>
 
 <div class="hud l">
-  <div class="logo" data-logo></div>
-  <div class="tjp" data-text="titleJp" data-ink></div>
-  <div class="ten" data-text="titleEn" data-ink></div>
-  <div class="date" data-text="date" data-ink></div>
   <div class="rule"></div>
   <div class="booth" data-text="booth"></div>
   <div class="boothjp" data-text="boothJp"></div>
