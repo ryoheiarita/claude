@@ -3,9 +3,10 @@
 <head>
 <script src="../gate.js"></script>
 <meta name="robots" content="noindex, nofollow">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BWU 低速遅延モード</title>
+<meta name="claude:search" content="ファンアプリの低速遅延モード（軽量モード）のモック。回線の状態を選んで起動やバックグラウンドからの復帰を再生し、スマホ画面で通常表示と軽量表示を見比べる。暗い背景にスマホ型の画面、タイムラインと記録、比較用のスマホ6台が並ぶ。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;0,800;1,900&family=Noto+Sans+JP:wght@400;500;700&display=swap">
@@ -136,6 +137,36 @@ h2{font-size:20px;margin:0 0 4px;font-weight:700}
 .err p{margin:0;font-size:13px;color:var(--mute)}
 .err .primary{padding:13px;border-radius:999px;background:var(--fg);color:#111;font-weight:700;margin-top:8px}
 
+/* バックグラウンドからの復帰（途中で開いたとき）: ホーム画面の擬似表示 / 上から出る提案の帯 / 細い読み込みバー / 短いお知らせ */
+.bgsim{position:absolute;inset:0;z-index:30;display:grid;place-items:center;align-content:center;gap:10px;text-align:center;
+  background:radial-gradient(120% 80% at 30% 20%,#2a2440,#0b0b10 70%);color:#fff;opacity:0;transition:opacity .3s ease}
+.bgsim.in{opacity:1}
+.bgsim .appic{width:60px;height:60px;border-radius:14px;background:#000;display:grid;place-items:center;margin:0 auto;border:1px solid #333}
+.bgsim .appic svg{width:44px}
+.bgsim b{font-size:14px}.bgsim span{font-size:12px;color:var(--mute)}
+.view.back{animation:back .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes back{from{transform:scale(.94);opacity:.4}}
+.rb{position:absolute;z-index:26;top:48px;left:10px;right:10px;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-radius:14px;
+  background:color-mix(in oklab,var(--lite) 16%,#16161a);border:1px solid color-mix(in oklab,var(--lite) 40%,transparent);box-shadow:0 10px 30px -10px #000;
+  font-size:11.5px;line-height:1.4;transform:translateY(-160%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.rb.in{transform:none}
+.rb.ok{background:color-mix(in oklab,var(--ok) 16%,#16161a);border-color:color-mix(in oklab,var(--ok) 45%,transparent)}
+.rb div{flex:1;min-width:0;display:grid}
+.rb b{color:var(--lite);font-size:12px}.rb.ok b{color:var(--ok)}
+.rb span{color:var(--mute)}
+.rb .go{position:relative;overflow:hidden;flex:none;padding:7px 11px;border-radius:999px;background:var(--fg);color:#111;font-weight:700;font-size:11.5px}
+.rb .go::before{content:"";position:absolute;inset:0;width:calc(var(--p,0)*100%);background:color-mix(in oklab,var(--lite) 70%,#fff)}
+.rb .go i{position:relative;font-style:normal}
+.rb .cl{flex:none;width:24px;height:24px;border-radius:50%;color:var(--mute);font-size:14px}
+.rprog{position:absolute;z-index:26;top:44px;left:0;right:0;height:2px;background:color-mix(in oklab,var(--fg) 10%,transparent);overflow:hidden}
+.rprog::after{content:"";display:block;width:35%;height:100%;background:var(--fg);animation:indet 1.2s ease-in-out infinite}
+.rtoast{position:absolute;z-index:27;left:50%;bottom:112px;transform:translate(-50%,8px);opacity:0;transition:opacity .25s,transform .25s;
+  padding:8px 14px;border-radius:999px;background:#2a2b31f0;border:1px solid var(--line);font-size:11.5px;white-space:nowrap}
+.rtoast.in{opacity:1;transform:translate(-50%,0)}
+/* 途中で軽量モードにしたとき、今見ている画面は形を変えず、画像だけを同じ大きさのグレーの枠に切り替える */
+.view.soft .img,.view.soft .vid{background:#1a1b1f!important;animation:none;transition:background .2s ease}
+.resume{display:grid;gap:12px;padding-top:24px;border-top:1px solid var(--line)}
+
 /* lite banner */
 .lite-bar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px;margin:0 12px 8px;padding:9px 10px 9px 14px;border-radius:12px;
   background:color-mix(in oklab,var(--lite) 16%,#16161a);border:1px solid color-mix(in oklab,var(--lite) 40%,transparent);font-size:11.5px;line-height:1.4}
@@ -255,7 +286,7 @@ h2{font-size:20px;margin:0 0 4px;font-weight:700}
 
 <div class="wrap">
   <header>
-    <div class="eyebrow">B WITH U ・ モック v0.2</div>
+    <div class="eyebrow">B WITH U ・ モック v0.3</div>
     <h1>低速遅延モード（軽量モード）</h1>
     <p>起動時にデータがそろわないとき、ロゴの下に「軽量モードで開く」を出し、8秒で自動的に切り替えます。軽量モードのHomeは、Web版と同じくArtists一覧です。アーティスト画像はアプリに同梱した単色ロゴに、その他の画像・動画は文字に置き換え、必要なものだけタップで読み込みます。</p>
   </header>
@@ -403,6 +434,24 @@ h2{font-size:20px;margin:0 0 4px;font-weight:700}
         <li>ボタンを出したあとも裏で読み込みを続けます。途中でそろえば、通常モードで開きます。</li>
         <li>運営側からONにしている期間（フェス当日など）は、ボタンを出さずに最初から軽量モードで起動します。</li>
       </ul>
+      <div class="resume">
+        <div>
+          <h2>途中で開いたとき（バックグラウンドからの復帰）</h2>
+          <p class="sub">いったんホーム画面に戻り、しばらくしてアプリに戻ったときの動きです。左の画面で今開いているページから始まります。使っている途中の画面は勝手に形を変えず、切り替えは帯で提案します。</p>
+          <div class="scen" role="radiogroup" aria-label="復帰の条件">
+            <label><input type="radio" name="rs" value="shortWeak" checked><b>短時間で戻った・回線が弱い</b><span>画面はそのまま。画像の読み込みが遅いので、帯で軽量モードを提案</span></label>
+            <label><input type="radio" name="rs" value="longWeak"><b>長時間たって戻った・回線が弱い</b><span>読み込みバーで更新。3秒でボタン、8秒で自動的に軽量モード（起動時と同じ）</span></label>
+            <label><input type="radio" name="rs" value="shortGood"><b>短時間で戻った・回線が良好</b><span>裏で確認するだけで、何も出さない</span></label>
+            <label><input type="radio" name="rs" value="recover"><b>軽量モード中に回線が回復</b><span>良い状態が続いたら「通常表示に戻す」を提案（本来60秒、モックでは6秒）</span></label>
+          </div>
+        </div>
+        <button class="play" id="resumePlay" type="button">ホーム画面に戻ってからアプリに戻る</button>
+        <ul class="rules">
+          <li><b>短時間・長時間の境目（5分・30分）は仮の数値</b>です。30分以上たって戻ったときは、起動時と同じ判定をします。</li>
+          <li>回線の判定は、普段の画像の読み込みにかかった時間で行います。判定のためだけの通信は増やしません。</li>
+          <li>自動で通常表示に戻すことはしません（急に通信量が増えたり、画面が変わったりしないように）。手動で軽量モードにした人には、戻す提案も出しません。</li>
+        </ul>
+      </div>
     </div>
   </section>
 
@@ -595,9 +644,11 @@ const live={el:liveEl,screen:liveScreen,sbslot:liveScreen.querySelector('.sbslot
 const SPLASH=['splash','hold','connecting'];
 let sp=null, spAnim=null, spTimers=[];
 const S={sc:'weak',t:0,screen:'splash',mode:'normal',auto:false,art:1,iv:null};
+/* 途中で開いたとき（バックグラウンドからの復帰）の再生状態 */
+const R={timers:[],iv:null,bars:null,kind:'shortWeak',lt:0};
 const logEl=document.getElementById('log');
 function log(msg){const li=document.createElement('li');li.innerHTML=`<time>${S.t.toFixed(1)}秒</time><span>${msg}</span>`;logEl.appendChild(li)}
-function bars(){return SC[S.sc].bars(S.t)}
+function bars(){return R.bars??SC[S.sc].bars(S.t)}
 /* スプラッシュ: 開始時に template から差し込み、抜けるときは BWU の文字窓でズーム（splash_logined と同じ 0.3s 溜め → 0.5s 拡大） */
 function startSplash(){
   spTimers.forEach(clearTimeout); spTimers=[];
@@ -635,6 +686,7 @@ function draw(){
   }else{
     const fromSplash=!!sp;
     const wasTb=liveScreen.classList.contains('tb');
+    live.view.classList.remove('soft');
     paint(live,S.screen,S.mode,{bars:bars(),auto:S.auto,art:S.art,overSplash:fromSplash});
     if(fromSplash) exitSplash();
     else if(!wasTb&&liveScreen.classList.contains('tb')) Tabbar.enter();
@@ -653,6 +705,7 @@ function timeline(){
 }
 function stop(){clearInterval(S.iv);S.iv=null}
 function play(){
+  rclear();
   stop(); Object.assign(S,{t:0,screen:'splash',mode:'normal',auto:false,art:1});
   logEl.innerHTML=''; log('起動。スプラッシュを再生');
   live.view.innerHTML=''; live.view.className='view'; liveScreen.classList.remove('tb');
@@ -684,10 +737,119 @@ function tick(){
   }
   timeline();
 }
+
+/* ---------- 途中で開いたとき（バックグラウンドからの復帰） ----------
+   短時間（5分未満）: 画面はそのまま。普段の画像の読み込み時間で回線を見て、遅ければ帯で軽量モードを提案
+   長時間（30分以上）: 今の画面の上で更新。起動時と同じく 3秒でボタン → 8秒で自動的に軽量モード
+   軽量モード中に回復: 良い状態が続いたら「通常表示に戻す」を提案（自動では戻さない） */
+function rlater(ms,fn){R.timers.push(setTimeout(fn,ms))}
+function rclear(){
+  R.timers.forEach(clearTimeout);R.timers=[];clearInterval(R.iv);R.iv=null;R.bars=null;
+  liveScreen.querySelectorAll('.bgsim,.rb,.rprog,.rtoast').forEach(e=>e.remove());
+  live.view.classList.remove('soft','back');
+}
+function sbRefresh(){
+  if(S.screen==='article') return;
+  live.sbslot.innerHTML=sb(bars(),S.screen==='artists'||S.screen==='error'||(S.screen==='top'&&S.mode==='lite'));
+}
+function rbanner(html,ok){
+  liveScreen.querySelectorAll('.rb').forEach(e=>e.remove());
+  const b=document.createElement('div');b.className='rb'+(ok?' ok':'');b.innerHTML=html;liveScreen.appendChild(b);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add('in')));
+  return b;
+}
+function rclose(){const b=liveScreen.querySelector('.rb');if(!b)return;b.classList.remove('in');setTimeout(()=>b.remove(),350)}
+function rtoast(msg){
+  const t=document.createElement('div');t.className='rtoast';t.textContent=msg;liveScreen.appendChild(t);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('in')));
+  rlater(2600,()=>{t.classList.remove('in');setTimeout(()=>t.remove(),300)});
+}
+/* 復帰の前に、アプリが開いている状態にしておく（スプラッシュ中なら閉じて Artists へ） */
+function ensureApp(mode,auto){
+  stop();
+  spTimers.forEach(clearTimeout);spTimers=[];
+  if(spAnim){spAnim.destroy();spAnim=null}
+  if(sp){sp.remove();sp=null}
+  if(SPLASH.includes(S.screen)||S.screen==='error') S.screen='artists';
+  if(S.mode!==mode||S.auto!==auto||!live.view.innerHTML){S.mode=mode;S.auto=auto;draw()}
+  live.view.classList.remove('arrive','go');
+}
+function resumePlay(){
+  rclear();
+  const k=R.kind;
+  ensureApp(k==='recover'?'lite':'normal',k==='recover');
+  logEl.innerHTML='';S.t=0;timeline();
+  const away={shortWeak:'3分',shortGood:'3分',longWeak:'45分',recover:'3分'}[k];
+  log(`ホーム画面に戻る（${k==='recover'?'軽量モードで使用中':'通常モードで使用中'}）`);
+  const bg=document.createElement('div');bg.className='bgsim';
+  bg.innerHTML=`<div class="appic">${document.querySelector('#spTpl').content.querySelector('.sp-static').outerHTML.replace('class="sp-static"','style="color:#fff"')}</div><b>ホーム画面</b><span>アプリはバックグラウンドで${away}経過</span>`;
+  liveScreen.appendChild(bg);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>bg.classList.add('in')));
+  rlater(1700,()=>{
+    bg.classList.remove('in');rlater(300,()=>bg.remove());
+    live.view.classList.add('back');
+    R.bars={shortWeak:1,longWeak:1,shortGood:4,recover:3}[k];sbRefresh();
+    S.t=0;R.iv=setInterval(()=>{S.t=Math.round((S.t+.1)*10)/10;timeline();rtick()},100);
+    if(k==='shortWeak'){
+      log(`${away}ぶりに復帰。画面はそのまま、裏で回線を確認（直近の画像の読み込み時間を見る）`);
+      rlater(1600,()=>{
+        log('画像の読み込みが遅い → 上から帯で軽量モードを提案（下の画面は動かさない）');
+        rbanner('<div><b>回線が混み合っています</b><span>画像の読み込みに時間がかかっています</span></div><button type="button" class="go" data-rlite><i>軽量モードにする</i></button><button type="button" class="cl" data-rclose aria-label="閉じる">✕</button>');
+      });
+    }else if(k==='shortGood'){
+      log(`${away}ぶりに復帰。画面はそのまま、裏で回線を確認`);
+      rlater(1200,()=>{log('画像の読み込みは速い → 何も出さない');rstop()});
+    }else if(k==='longWeak'){
+      log(`${away}ぶりに復帰。今の画面の上に細い読み込みバーを出して更新`);
+      const p=document.createElement('div');p.className='rprog';liveScreen.appendChild(p);
+      R.lt=0;
+    }else{
+      log(`${away}ぶりに復帰。軽量モードのまま、回線の良い状態が続くかを見る（本来60秒、モックでは6秒）`);
+      rlater(6000,()=>{
+        log('良い状態が続いた → 帯で「通常表示に戻す」を提案（自動では戻さない）');
+        rbanner('<div><b>回線が回復しました</b><span>通常表示に戻すと画像・動画を読み込みます</span></div><button type="button" class="go" data-rnormal><i>通常表示に戻す</i></button><button type="button" class="cl" data-rclose aria-label="閉じる">✕</button>',true);
+        rstop();
+      });
+    }
+  });
+}
+function rstop(){clearInterval(R.iv);R.iv=null}
+/* 長時間の復帰: 起動時と同じ 3秒 → 8秒 */
+function rtick(){
+  if(R.kind!=='longWeak'||!liveScreen.querySelector('.rprog')) return;
+  if(S.t>=AUTO_AT){log('誰も押さなかった → 自動で軽量モードへ（起動時と同じ）');rToLite(true);return}
+  if(S.t>=BTN_AT){
+    let b=liveScreen.querySelector('.rb');
+    if(!b){
+      log('3秒たっても更新が終わらない → 帯で「軽量モードで開く」');
+      b=rbanner('<div><b>回線が混み合っています</b><span class="cd2">あと5秒で自動的に切り替わります</span></div><button type="button" class="go" data-rlite><i>軽量モードで開く</i></button>');
+    }
+    b.querySelector('.go').style.setProperty('--p',(S.t-BTN_AT)/(AUTO_AT-BTN_AT));
+    b.querySelector('.cd2').textContent=`あと${Math.ceil(AUTO_AT-S.t-1e-9)}秒で自動的に切り替わります`;
+  }
+}
+function rToLite(auto){
+  rstop();
+  liveScreen.querySelectorAll('.rprog').forEach(e=>e.remove());rclose();
+  S.mode='lite';S.auto=auto;
+  if(R.kind==='longWeak'){
+    draw();sbRefresh();
+    rtoast('軽量モードで表示しています');
+  }else{
+    /* 短時間の復帰: 今の画面は形を変えず、画像だけを同じ大きさの枠に。次に開く画面から軽量レイアウト */
+    live.view.classList.add('soft');
+    rtoast('軽量モードにしました。次に開く画面から軽量表示');
+    log('今の画面はレイアウトを変えず、画像だけ同じ大きさの枠に切り替え。次に開く画面から軽量レイアウト');
+  }
+  meter();
+}
 liveEl.addEventListener('click',e=>{
   if(onTapload(e)){meter();return}
   const q=s=>e.target.closest(s);
-  if(q('[data-lite]')){log('「軽量モードで開く」が押された');toLite(false)}
+  if(q('[data-rlite]')){log('帯の「軽量モード」が押された');rToLite(false)}
+  else if(q('[data-rnormal]')){log('「通常表示に戻す」が押された → 画像・動画を読み込む');rclose();S.mode='normal';S.auto=false;draw();sbRefresh()}
+  else if(q('[data-rclose]')){log('帯を閉じた → 今のモードのまま（読み込めない画像は同じ大きさの枠と再読み込み）');rclose()}
+  else if(q('[data-lite]')){log('「軽量モードで開く」が押された');toLite(false)}
   else if(q('[data-retry]')) play();
   else if(q('[data-normal]')){log('「通常に戻す」が押された → 画像・動画を読み込む');S.mode='normal';S.auto=false;draw()}
   else if(q('[data-artist]')){S.art=+q('[data-artist]').dataset.artist;S.screen='top';draw()}
@@ -699,6 +861,8 @@ liveEl.addEventListener('click',e=>{
 });
 document.querySelectorAll('input[name=sc]').forEach(r=>r.addEventListener('change',()=>{S.sc=r.value;play()}));
 document.getElementById('play').addEventListener('click',play);
+document.querySelectorAll('input[name=rs]').forEach(r=>r.addEventListener('change',()=>{R.kind=r.value}));
+document.getElementById('resumePlay').addEventListener('click',resumePlay);
 
 /* ---------- comparison phones ---------- */
 const cmp=document.getElementById('cmp'), minis=[];
