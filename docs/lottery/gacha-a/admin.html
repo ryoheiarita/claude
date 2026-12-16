@@ -21,6 +21,8 @@
   /* 文字組みは Be with you と同じ FigtreeJP（会場はネットなしなので同梱） */
   --latin:"FigtreeJP",sans-serif;
   --jp:"FigtreeJP","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;
+  /* 余白は 3 つだけ: 画面の端（gutter）・カードの間（gap）・カードの内側（pad）。カードは枠線なしの角丸 */
+  --gutter:28px; --gap:16px; --pad:20px; --r:12px;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 /* Be with you アプリと同じ合成フォント FigtreeJP v2（欧文 Figtree を 110.5% ＋ 和文 Noto Sans JP。font_test/fonts の ttf を woff2 にしたもの） */
@@ -36,7 +38,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* 骨格: 上のバー / 左のメニュー / 本文 */
 .app{display:grid;grid-template-columns:200px 1fr;grid-template-rows:56px 1fr;height:100vh}
-.top{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 20px;background:#000;color:var(--ink);border-bottom:1px solid var(--line)}
+.top{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 var(--gutter);background:#000;color:var(--ink);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:600;white-space:nowrap}
 .logo{display:block;width:84px;height:31px;background:var(--accent);-webkit-mask:url(assets/logo_ayumu.svg) center/contain no-repeat;mask:url(assets/logo_ayumu.svg) center/contain no-repeat}
 .brand .sep{width:1px;height:22px;background:var(--line2);margin:0 4px}
@@ -51,8 +53,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn-lock{height:32px;padding:0 12px;border-radius:6px;border:1px solid rgba(255,255,255,.3);background:none;color:var(--ink)}
 .btn-lock:hover{background:rgba(255,255,255,.12)}
 
-.side{background:var(--bg);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
-.side a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--ink2);text-decoration:none;font-weight:600;white-space:nowrap}
+.side{background:var(--bg);border-right:1px solid var(--line);padding:var(--gap) 12px;display:flex;flex-direction:column;gap:4px}
+.side a{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:999px;color:var(--ink2);text-decoration:none;font-weight:600;white-space:nowrap}
 .side a .n{font:600 11px/1 var(--jp);letter-spacing:.06em;color:var(--ink3);width:18px}
 .side a:hover{background:var(--card2)}
 .side a.on{background:var(--accent);color:var(--onAccent)}
@@ -61,16 +63,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .side a.on .badge{background:rgba(0,0,0,.14);color:var(--onAccent)}
 .side .foot{margin-top:auto;padding:12px;font-size:12px;color:var(--ink3);line-height:1.7;border-top:1px solid var(--line)}
 
-main{overflow:auto;padding:24px 28px 48px}
+main{overflow:auto;padding:var(--gutter) var(--gutter) 48px}
 .view{display:none;max-width:1240px}
 .view.on{display:block}
 h1{font-size:24px;font-weight:600;letter-spacing:-.02em;line-height:1.35;margin:0 0 4px}
 .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
 .lead{color:var(--ink2);margin:0 0 20px;font-size:13px}
 h2{font-size:15px;font-weight:600;letter-spacing:-.01em;margin:0}
-.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:18px 20px}
-.card-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--gap)}
+.card{background:var(--card);border:0;border-radius:var(--r);padding:var(--pad)}
+.card-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin-bottom:14px}
 .card-h h2{white-space:nowrap}
 .legend span{white-space:nowrap}
 .card-h .sub{color:var(--ink3);font-size:12px}
@@ -90,10 +92,10 @@ h2{font-size:15px;font-weight:600;letter-spacing:-.01em;margin:0}
 .link:hover{text-decoration:underline}
 
 /* 受付の状態（状況画面の一番上） */
-.status{display:flex;align-items:center;gap:20px;padding:16px 20px;border-radius:6px;background:var(--card);border:1px solid var(--line);margin-bottom:16px}
+.status{display:flex;align-items:center;gap:20px;padding:var(--pad);border-radius:var(--r);background:var(--card);border:0;margin-bottom:var(--gap)}
 .status .st{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600;white-space:nowrap}
 .status .st i{width:12px;height:12px;border-radius:50%;background:var(--ok)}
-.status.paused{background:var(--warnBg);border-color:rgba(255,176,46,.35)}
+.status.paused{background:#2a2111}
 .status.paused .st i{background:var(--warn)}
 .status .phase{color:var(--ink2);font-size:13px;line-height:1.5}
 .status .phase b{color:var(--ink)}
@@ -134,6 +136,8 @@ svg text{font-family:var(--jp);font-size:11px;fill:var(--ink3)}
 table{width:100%;border-collapse:collapse}
 th{font-size:12px;color:var(--ink3);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line2);white-space:nowrap}
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th:first-child,td:first-child{padding-left:0}
+th:last-child,td:last-child{padding-right:0}
 tr.void td{color:var(--ink3)}
 tr.void td.r .rk{opacity:.45}
 tr.void td.no{text-decoration:line-through}
@@ -147,9 +151,8 @@ td.act{text-align:right;width:1%;white-space:nowrap}
 .chip.undone{background:var(--card2);color:var(--ink3)}
 
 .toolbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
-.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--card2)}
-.seg button{border:0;background:none;height:34px;padding:0 14px;font-size:13px;font-weight:600;color:var(--ink2)}
-.seg button+button{border-left:1px solid var(--line2)}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:var(--card2)}
+.seg button{border:0;background:none;height:30px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink2)}
 .seg button.on{background:var(--accent);color:var(--onAccent)}
 .input{height:36px;border:1px solid var(--line2);border-radius:8px;padding:0 12px;font:inherit;color:var(--ink);background:var(--card2);min-width:0}
 .input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
@@ -183,7 +186,7 @@ select.input{padding-right:28px}
 .switch input:checked{background:var(--accent)}
 .switch input:checked::after{background:var(--onAccent)}
 .switch input:checked::after{transform:translateX(16px)}
-.danger-zone{border-color:rgba(255,107,94,.35)}
+.danger-zone{box-shadow:inset 3px 0 0 var(--ng)}
 .danger-zone h2{color:var(--ng)}
 
 /* PIN ロック */
@@ -222,12 +225,10 @@ select.input{padding-right:28px}
 
 /* ---- 小さめのノート PC 向け ---- */
 @media (max-width:1366px){
+  :root{--gutter:20px;--gap:12px;--pad:16px}
   .app{grid-template-columns:184px 1fr}
-  .side{padding:12px 8px}
-  .side a{gap:8px;padding:10px}
-  main{padding:20px 20px 40px}
-  .grid{gap:12px}
-  .card{padding:16px}
+  .side{padding:var(--gap) 8px}
+  .side a{gap:8px;padding:10px 12px}
   .brand small{display:none}
 }
 @media (max-width:1240px){
@@ -239,13 +240,14 @@ select.input{padding-right:28px}
 /* 幅が 1100 を切ったら、左のメニューを上の横並びのタブにして本文を広く使う */
 @media (max-width:1100px){
   .app{grid-template-columns:1fr;grid-template-rows:52px auto 1fr}
-  .top{gap:10px;padding:0 14px}
+  .top{gap:10px}
   .brand .en{display:none}
-  .side{flex-direction:row;align-items:center;padding:6px 10px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;gap:4px}
-  .side a{padding:8px 12px;white-space:nowrap}
+  /* タブの左端をカードの左端に、タブの文字をカードの文字にそろえる */
+  .side{flex-direction:row;align-items:center;padding:8px var(--gutter);border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;gap:4px}
+  .side a{padding:8px var(--pad);white-space:nowrap}
   .side .foot{display:none}
   .prize .name{display:none}
-  .status{flex-wrap:wrap;gap:12px 16px;padding:12px 16px}
+  .status{flex-wrap:wrap;gap:12px 16px}
   .status .btn.big{height:42px}
   .stock-row{grid-template-columns:repeat(4,1fr) auto;gap:10px 12px}
   .stock-row .stock-head{grid-column:1/-1}
@@ -266,13 +268,13 @@ select.input{padding-right:28px}
 @media (max-height:700px){
   .app{grid-template-rows:48px 1fr}
   .top .logo{height:26px;width:72px}
-  main{padding-top:16px}
+  main{padding-top:var(--gap)}
   h1{font-size:21px}
   .lead{margin-bottom:14px}
-  .status{padding:10px 16px;margin-bottom:12px}
+  .status{padding-top:12px;padding-bottom:12px}
   .status .btn.big{height:40px;font-size:14px}
   .prize .rem{margin:10px 0 0}
-  .side a{padding:8px 12px}
+  .side a{padding-top:8px;padding-bottom:8px}
   .pad button{height:50px}
   .lock-box .brand{margin-bottom:16px}
   .lock-box p{margin-bottom:14px}
@@ -392,7 +394,7 @@ select.input{padding-right:28px}
       <div class="eyebrow">03 STOCK</div><h1>在庫</h1>
       <p class="lead">景品ごとの用意した数と残り。数え直して合わないとき・追加や破損があったときに直します。直した記録は「操作の記録」に残り、そこから戻せます。</p>
       <div class="card" id="stockCard"></div>
-      <div class="grid" style="margin-top:16px">
+      <div class="grid" style="margin-top:var(--gap)">
         <div class="card s6">
           <div class="card-h"><h2>出し方のきまり</h2></div>
           <dl class="kv rules">
@@ -437,20 +439,20 @@ select.input{padding-right:28px}
         <div class="form-row"><div class="lbl"></div><div><button class="btn primary" id="btnSaveTime">時間の設定を保存</button></div></div>
       </div>
 
-      <div class="card" style="margin-top:16px">
+      <div class="card" style="margin-top:var(--gap)">
         <div class="card-h"><h2>表の画面</h2></div>
         <div class="form-row"><div class="lbl"><b>受付</b><span>休憩・景品の補充のとき</span></div><div><label class="switch"><input type="checkbox" id="sPaused"><span>一時停止する（表の画面に「しばらくお待ちください」を出す）</span></label></div></div>
         <div class="form-row"><div class="lbl"><b>確認用のボタン</b><span>右上の A / B / C・T1〜T3</span></div><div><label class="switch"><input type="checkbox" id="sDemo"><span>表示する（本番では隠す）</span></label></div></div>
         <div class="form-row"><div class="lbl"><b>背景の文字</b><span>文字の入れ方のパターン</span></div><div class="seg" id="sType"><button class="on">T1 左にまとめる</button><button>T2 左右に分ける</button><button>T3 大きく</button></div></div>
       </div>
 
-      <div class="card" style="margin-top:16px">
+      <div class="card" style="margin-top:var(--gap)">
         <div class="card-h"><h2>ロック</h2></div>
         <div class="form-row"><div class="lbl"><b>PIN</b><span>ファイルには書かず、この PC にだけ保存</span></div><div><button class="btn" id="btnPin">PIN を変える</button></div></div>
         <div class="form-row"><div class="lbl"><b>自動でロック</b><span>操作がないとき</span></div><div><select class="input" id="sAutoLock"><option>3 分</option><option selected>5 分</option><option>10 分</option><option>しない</option></select></div></div>
       </div>
 
-      <div class="card danger-zone" style="margin-top:16px">
+      <div class="card danger-zone" style="margin-top:var(--gap)">
         <div class="card-h"><h2>データ</h2></div>
         <div class="form-row"><div class="lbl"><b>書き出し</b><span>抽選の履歴と操作の記録</span></div><div><button class="btn" id="btnCsv2">CSV で書き出す</button></div></div>
         <div class="form-row"><div class="lbl"><b>本番前のリセット</b><span>テストで回した分を消して 0 から始める</span></div><div><button class="btn danger" id="btnReset">履歴と発行数をリセット</button><p class="note">リセットの前の状態は保存しておき、「操作の記録」から戻せます。PIN をもう一度入れてから実行します。</p></div></div>
