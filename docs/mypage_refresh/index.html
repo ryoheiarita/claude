@@ -156,7 +156,8 @@
     color:#101010; background:#fff; border:0; padding:9px 18px; }
   .notes .demo:disabled{ opacity:.5; cursor:default; }
   .notes .demo svg{ width:12px; height:12px; }
-  #ptr .hint{ position:absolute; top:46px; left:50%; transform:translateX(-50%); white-space:nowrap;
+  /* 「離して更新」はアイコンの右に出す（下に出すとカードに重なるため） */
+  #ptr .hint{ position:absolute; top:50%; left:calc(100% + 10px); transform:translateY(-50%); white-space:nowrap;
     font-family:var(--jp); font-size:11px; color:rgba(255,255,255,.7); transition:opacity .15s; }
   @keyframes spin{ to{ transform:rotate(360deg); } }
 
@@ -455,9 +456,13 @@
   function render(pull, mode){
     content.style.transform = pull ? `translateY(${pull}px)` : '';
     const p = Math.min(1, pull / TH);
-    const y = Math.max(0, topOf() - 20 + pull/2 - 20);   // カードとステータスバーの間の真ん中
-    ptr.style.opacity = mode ? 1 : Math.min(1, p * 1.4);
-    ptr.style.transform = `translateY(${y}px)`;
+    // アイコンはステータスバーの下端とカードの上端のあいだの真ん中に置く。
+    // 引き始めはすき間が狭いので、小さく・薄く出してステータスバーにもカードにも重ねない。
+    const top = topOf();
+    const sc  = mode ? 1 : Math.min(1, Math.max(.4, (pull - 16) / 48));
+    const cy  = Math.max(top + 26, top + pull / 2);      // アイコン中心（ステータスバー下端から最低 26px）
+    ptr.style.opacity = mode ? 1 : Math.min(1, Math.max(0, (pull - 24) / 30));
+    ptr.style.transform = `translateY(${cy - 20}px) scale(${sc})`;
     ptr.querySelector('.arrow').style.transform = mode === 'loading' ? '' : `rotate(${pull * 2.6}deg)`;
     ring.style.strokeDashoffset = RING_LEN * (1 - p);
     ptr.classList.toggle('armed', !mode && pull >= TH);
