@@ -18,13 +18,15 @@
   --bg:#0A0A0A; --card:#141413; --card2:#1e1e1c; --accent:#E3DE2B; --accentHover:#efea5c; --onAccent:#0A0A0A;
   --a:#E3DE2B; --aBg:rgba(227,222,43,.14); --b:#F2F1EC; --bBg:rgba(242,241,236,.1); --c:#77766f; --cBg:rgba(119,118,111,.24);
   --ok:#E3DE2B; --warn:#ffb02e; --warnBg:rgba(255,176,46,.12); --ng:#ff6b5e; --ngBg:rgba(255,107,94,.12);
-  /* 文字組みは Be with you と同じ FigtreeJP（Figtree＋Noto Sans JP。会場はネットなしなので同梱） */
-  --latin:"FigtreeJP","Figtree",sans-serif;
-  --jp:"FigtreeJP","Figtree","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;
+  /* 文字組みは Be with you と同じ FigtreeJP（会場はネットなしなので同梱） */
+  --latin:"FigtreeJP",sans-serif;
+  --jp:"FigtreeJP","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
-@font-face{font-family:FigtreeJP;font-weight:400 500;src:url(assets/fonts/figtreejp-400.woff2) format("woff2")}
-@font-face{font-family:FigtreeJP;font-weight:600 900;src:url(assets/fonts/figtreejp-600.woff2) format("woff2")}
+/* Be with you アプリと同じ合成フォント FigtreeJP v2（欧文 Figtree を 110.5% ＋ 和文 Noto Sans JP。font_test/fonts の ttf を woff2 にしたもの） */
+@font-face{font-family:FigtreeJP;font-weight:400 500;font-display:block;src:url(assets/fonts/FigtreeJP-Regular.woff2) format("woff2")}
+@font-face{font-family:FigtreeJP;font-weight:600;font-display:block;src:url(assets/fonts/FigtreeJP-SemiBold.woff2) format("woff2")}
+@font-face{font-family:FigtreeJP;font-weight:700 900;font-display:block;src:url(assets/fonts/FigtreeJP-Bold.woff2) format("woff2")}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{font:14px/1.6 var(--jp);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
