@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<script src="../../gate.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ガチャ 管理画面 運用ウィキ</title>
+<!--
+  当日スタッフ向けの運用ウィキ。「作業から探す」と「画面ごと」を番号でつなぐ。
+  画面の写真は wiki/*.jpg（幅 1440 で撮影）。番号の位置は SCREENS の rect（写真に対する %、左・上・幅・高さ）。
+  管理画面を直したら写真と rect を撮り直す。中身は下の SCREENS / TASKS を直す。
+-->
+<style>
+@font-face{font-family:FigtreeJP;font-weight:400 500;src:url(assets/fonts/FigtreeJP-Regular.woff2) format("woff2")}
+@font-face{font-family:FigtreeJP;font-weight:600;src:url(assets/fonts/FigtreeJP-SemiBold.woff2) format("woff2")}
+@font-face{font-family:FigtreeJP;font-weight:700 900;src:url(assets/fonts/FigtreeJP-Bold.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#0A0A0A;--card:#141413;--card2:#1e1e1c;--line:#262624;--ink:#F2F1EC;--ink2:#b4b3ac;--ink3:#77766f;--accent:#E3DE2B;--on:#0A0A0A;--warn:#ffb02e}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.75 FigtreeJP,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:40px max(4vw,16px) 80px}
+.back{font-size:14px;color:var(--ink3);text-decoration:none}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--ink3);margin:18px 0 4px}
+h1{font-size:clamp(28px,4vw,36px);line-height:1.25;margin:0 0 10px;font-weight:600;letter-spacing:-.02em}
+.lead{color:var(--ink2);margin:0 0 20px}
+.notice{border-radius:12px;background:#2a2111;color:#f3d9a6;padding:12px 16px;font-size:13px;margin-bottom:28px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:40px}
+.toc a{font-size:13px;text-decoration:none;padding:6px 14px;border-radius:999px;background:var(--card2);color:var(--ink2)}
+.toc a:hover{background:var(--accent);color:var(--on)}
+h2{font-size:22px;font-weight:600;letter-spacing:-.01em;margin:56px 0 6px}
+h2 small{font-size:12px;letter-spacing:.14em;color:var(--ink3);display:block;font-weight:400;margin-bottom:2px}
+.h2lead{color:var(--ink2);font-size:14px;margin:0 0 18px}
+.setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
+.setup div{background:var(--card);border-radius:12px;padding:16px 18px;font-size:13px;color:var(--ink2)}
+.setup b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px;font-weight:600}
+
+/* 作業から探す */
+.tasks{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.task{background:var(--card);border-radius:12px;padding:18px 20px}
+.task:target{outline:2px solid var(--accent);outline-offset:2px}
+.task h3{margin:0 0 2px;font-size:16px;font-weight:600}
+.task .when{font-size:12px;color:var(--ink3);margin-bottom:10px}
+.task ol{margin:0;padding-left:1.3em;font-size:13px;color:var(--ink2)}
+.task li{margin:5px 0}
+.ref{display:inline-flex;align-items:center;gap:5px;text-decoration:none;white-space:nowrap;font-size:12px;font-weight:600;color:var(--ink);background:var(--card2);border-radius:999px;padding:1px 9px 1px 3px;margin:0 2px;vertical-align:1px}
+.ref i{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on);font-size:11px;font-weight:700}
+.ref:hover{background:var(--accent);color:var(--on)}
+.ref:hover i{background:var(--on);color:var(--accent)}
+.task .front{margin-top:10px;font-size:12px;color:var(--ink3);border-top:1px solid var(--line);padding-top:8px}
+.task .front b{color:var(--ink2);font-weight:600}
+
+/* 画面ごと */
+.screen{margin-top:20px}
+.screen .meta{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin-bottom:12px;font-size:13px;color:var(--ink2)}
+.screen .meta b{color:var(--ink);font-weight:600}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.shotwrap{position:sticky;top:16px}
+.shot{position:relative;border-radius:12px;overflow:hidden;background:#000}
+.shot img{display:block;width:100%;height:auto}
+.mk{position:absolute;border:2px solid var(--accent);border-radius:8px;transition:background .15s,box-shadow .15s;text-decoration:none}
+.mk b{position:absolute;left:-2px;top:-2px;transform:translate(-35%,-35%);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--on);font-size:12px;font-weight:700;box-shadow:0 0 0 3px rgba(0,0,0,.55)}
+.mk.on,.mk:target{background:rgba(227,222,43,.18);box-shadow:0 0 0 4px rgba(227,222,43,.35)}
+.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.items li{background:var(--card);border-radius:12px;padding:12px 14px;font-size:13px;color:var(--ink2);scroll-margin-top:24px}
+.items li.on,.items li:target{box-shadow:inset 0 0 0 2px var(--accent)}
+.items .t{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px;font-weight:600;margin-bottom:2px}
+.items .t i{font-style:normal;flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--on);font-size:11px;font-weight:700}
+.items .use{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+.items .use a{font-size:11px;text-decoration:none;color:var(--ink2);background:var(--card2);border-radius:999px;padding:1px 9px}
+.items .use a:hover{background:var(--accent);color:var(--on)}
+.lockshot{max-width:520px}
+.hist{font-size:13px;color:var(--ink2)}
+.hist td{padding:6px 12px 6px 0;vertical-align:top}
+@media (max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .shotwrap{position:static}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="../">← 抽選演出サイト</a>
+  <div class="eyebrow">GACHA ADMIN WIKI</div>
+  <h1>ガチャ 管理画面 運用ウィキ</h1>
+  <p class="lead">当日、ブースのノート PC で管理画面を見るスタッフ向けです。「こういうとき、どの画面のどこを見て、何を押すか」を、画面の写真の番号とつなげています。作業から探しても、画面から探してもたどれます。</p>
+  <div class="notice">いまの管理画面は画面構成の段階で、数字はデモデータ（当日 13:42 時点を想定）です。抽選とつなぐ実装（12/21〜12/25 の週）に合わせて、このウィキも更新します。 <a href="admin.html">管理画面を開く</a>（PIN は 4 桁なら何でも開きます）</div>
+
+  <nav class="toc">
+    <a href="#setup">当日の機材</a>
+    <a href="#tasks">作業から探す</a>
+    <a href="#s-lock">PIN ロック</a>
+    <a href="#s-dash">01 状況</a>
+    <a href="#s-history">02 抽選の履歴</a>
+    <a href="#s-stock">03 在庫</a>
+    <a href="#s-ops">04 操作の記録</a>
+    <a href="#s-settings">05 設定</a>
+    <a href="#rev">更新履歴</a>
+  </nav>
+
+  <h2 id="setup"><small>SETUP</small>当日の機材</h2>
+  <p class="h2lead">表（来場者が見る抽選画面）と裏（この管理画面）は、同じノート PC の同じブラウザで開きます。2 つは PC の中の保存領域でつながっているので、ネットは要りません。しくみは<a href="../#link">抽選演出サイトの「表と裏の連動」</a>を見てください。</p>
+  <div class="setup">
+    <div><b>外部ディスプレイ ＝ 表</b>抽選画面を全画面（F キー）。外付けボタンで回す。表示は「拡張」にする（複製にしない）</div>
+    <div><b>ノート PC の画面 ＝ 裏</b>管理画面。PIN でロック。スタッフだけが見る</div>
+    <div><b>PC の設定</b>電源につなぐ。スリープ・スクリーンセーバーは切る。通知はオフ</div>
+    <div><b>抽選するのは表だけ</b>裏は記録を直す・止める・戻すだけ。裏で変えたことは、表の次の抽選から効く</div>
+  </div>
+
+  <h2 id="tasks"><small>BY TASK</small>作業から探す</h2>
+  <p class="h2lead">黄色の丸数字を押すと、その画面の写真の場所に飛びます。</p>
+  <div class="tasks" id="taskList"></div>
+
+  <h2 id="s-lock"><small>LOCK</small>PIN ロック</h2>
+  <p class="h2lead">管理画面を開いたとき、「ロック」を押したとき、しばらく操作がないとき（設定で 3・5・10 分）に出ます。当日スタッフが決めた 4 桁の PIN を入れると開きます。PIN はファイルには書かず、この PC にだけ保存します。</p>
+  <div class="shot lockshot"><img src="wiki/lock.jpg" alt="PIN ロックの画面" loading="lazy" width="1440" height="800"></div>
+
+  <div id="screens"></div>
+
+  <h2 id="rev"><small>HISTORY</small>更新履歴</h2>
+  <table class="hist"><tr><td>12/16</td><td>初版。画面構成の段階（デモデータ）の管理画面で作成</td></tr></table>
+</div>
+
+<script>
+// 画面ごとの番号。rect は写真に対する %（左・上・幅・高さ）。use は関係する作業（TASKS の id）
+const SCREENS = [
+  { id: 'dash', no: '01', name: '状況', img: 'wiki/dash.jpg', w: 1440, h: 1152,
+    when: 'いちばん長く開いておく画面。見回りのたびにここを見る',
+    items: [
+      [1, [15.83, 7.29, 82.22, 7.64], '受付の状態', '「受付中」か「一時停止中」か。表の画面がいまどうなっているかと同じ。一時停止中は帯が橙色になる', ['pause']],
+      [2, [86.21, 9.03, 10.46, 4.17], '受付を一時停止', '押すと確認が出て、表に「しばらくお待ちください」を出す。外付けボタンを押しても回らない。止めているあいだは「受付を再開」に変わる', ['pause']],
+      [3, [15.83, 16.32, 19.72, 14.17], 'A賞の残り', '大きい数字が残り、その横が用意した数。バーと「出た数」で、どこまで出たかが分かる', ['patrol', 'alate']],
+      [4, [36.67, 16.32, 19.72, 14.17], 'B賞・C賞の残り', 'B賞（右隣が C賞）。このペースで 1 時間以内になくなりそうになると、橙色の注意が出る。なくなると「〇賞だけを出しています」と出る', ['patrol', 'runout']],
+      [5, [78.33, 16.32, 19.72, 14.17], '合計', '来場者に渡した数（回した回数）と、全景品の残り', ['patrol', 'close']],
+      [6, [15.83, 31.88, 54.44, 27.33], 'A賞の進み具合', '点線が予定（開場から締切まで均等に出した場合）、黄色の階段が実際に出た数。縦の線がいま。見出しの横に「予定どおり」「遅れぎみ」「早めに出ている」が出る', ['patrol', 'alate']],
+      [7, [71.39, 31.88, 26.67, 27.33], 'いまの数字', 'いまの A賞の確率（約何回に 1 回か）、直近 30 分のペース、締切までに回りそうな回数、最後に A賞が出た時刻', ['patrol', 'alate']],
+      [8, [15.83, 60.59, 40.56, 35.21], '直近の抽選', '新しい順に 7 件。押し間違いに気づいたら、ここの「取り消す」からすぐ取り消せる', ['mistake']],
+      [9, [57.5, 60.59, 40.56, 35.21], '15分ごとの回数', '白が B賞、灰色が C賞、黄色の「A1」はその 15 分に出た A賞の数。棒の上は合計。止めていた時間は棒がない。右端の薄い棒は集計中', ['patrol', 'runout']],
+      [10, [57.34, 1.09, 9.53, 2.6], '表の画面の状態（上のバー）', 'どの画面にいても、表がいま受付中か一時停止中かが見える', ['pause']],
+      [11, [93.36, 1.01, 4.69, 2.78], 'ロック', '席を離れるときに押す。開くには PIN が要る', ['leave']],
+    ] },
+  { id: 'history', no: '02', name: '抽選の履歴', img: 'wiki/history.jpg', w: 1440, h: 1334,
+    when: '押し間違えたとき、来場者に番号を聞かれたとき、終わったあとに記録を残すとき',
+    items: [
+      [1, [17.22, 15.32, 21.65, 2.7], '絞り込み', 'すべて・A賞・B賞・C賞・取り消しで絞る。A賞が誰に何回出たかを確かめるときなど', ['mistake']],
+      [2, [39.57, 15.32, 9.72, 2.7], 'No. で探す', 'No. は表の画面に出る「何個目」と同じ番号。来場者に番号を聞けば、その回を探せる', ['mistake']],
+      [3, [87.82, 15.32, 8.85, 2.7], 'CSV で書き出す', '全件を表計算ソフトで開ける形で保存する', ['close']],
+      [4, [80, 21.74, 11.14, 3.51], '状態', '「有効」か「取り消し済み」か。取り消した回は行が薄くなり、番号に線が入る', ['mistake']],
+      [5, [91.83, 22.44, 4.83, 2.1], '取り消す・元に戻す', '取り消すと在庫に 1 戻り、その番号は欠番になる。間違えて取り消したら、同じ場所の「元に戻す」で戻せる', ['mistake', 'undo']],
+      [6, [17.22, 92.83, 79.44, 2.1], '件数とページ', '20 件ずつ表示。前へ・次へで古い回を見る', []],
+    ] },
+  { id: 'stock', no: '03', name: '在庫', img: 'wiki/stock.jpg', w: 1440, h: 900,
+    when: '景品を数え直したとき、追加・破損があったとき、なくなる時刻を知りたいとき',
+    items: [
+      [1, [17.22, 32.4, 79.44, 9.69], '景品ごとの数', '用意した数・出た数・残り・取り消しの数。手元の景品の数と「残り」が合っているかを見る', ['count', 'patrol']],
+      [2, [91, 44.89, 5.67, 4], '数を直す', '用意した数を入れ直す。理由（数え直し・追加・破損・その他）を選び、メモを残せる。直したことは操作の記録に残り、戻せる', ['count']],
+      [3, [15.83, 55.69, 40.56, 28.67], '出し方のきまり', 'A賞は締切までに均等に出し切る。B賞・C賞は残りの比で出し、片方がなくなったら残った方だけ。全部なくなったら受付終了', ['runout', 'alate']],
+      [4, [57.5, 55.69, 40.56, 28.67], 'この先の見込み', '直近 30 分のペースが続いた場合に、B賞・C賞・全部がなくなる時刻。「翌」が付くときは、このペースでは当日に配り切れない', ['runout']],
+    ] },
+  { id: 'ops', no: '04', name: '操作の記録', img: 'wiki/ops.jpg', w: 1440, h: 900,
+    when: '管理画面でした操作を間違えたとき、誰かが何をしたか確かめたいとき',
+    items: [
+      [1, [25.68, 26.67, 14.99, 5.2], '操作', '取り消し・在庫の修正・一時停止・再開・設定の変更・リセットなど、管理画面でしたことの種類。新しい順', ['undo']],
+      [2, [40.67, 26.67, 44.77, 5.2], '内容', '何をどう変えたか（例: C賞 用意した数 1,500 → 1,480、破損 20 枚）', ['undo', 'count']],
+      [3, [93.5, 27.71, 3.17, 3.11], '戻す', 'その操作の前の状態に戻す。戻したことも記録に残る', ['undo']],
+    ] },
+  { id: 'settings', no: '05', name: '設定', img: 'wiki/settings.jpg', w: 1440, h: 1578,
+    when: '開場前に一度確認する。当日の途中で変えることは少ない',
+    items: [
+      [1, [17.22, 15.36, 79.44, 4.92], '開場', 'A賞を割り振る起点の時刻', ['before']],
+      [2, [17.22, 20.28, 79.44, 4.92], 'A賞の締切', 'この時刻までに A賞を出し切る。過ぎても残っていれば、なくなるまで A賞を出す', ['before', 'alate']],
+      [3, [17.22, 25.2, 79.44, 11.15], 'A賞の出し方', 'ふだんは「時刻で均等に」。時刻での制御がうまく合わないときは「回数の目安で（何回に 1 回）」に切り替える', ['alate']],
+      [4, [33.89, 37.36, 9.28, 2.28], '時間の設定を保存', '1〜3 を変えたら押す。押すまでは変わらない', ['before', 'alate']],
+      [5, [17.22, 46.62, 79.44, 4.92], '受付の一時停止', '状況画面の「受付を一時停止」と同じ', ['pause']],
+      [6, [17.22, 51.53, 79.44, 4.92], '確認用のボタン', '表の右上の A/B/C・T1〜T3。本番では隠す', ['before']],
+      [7, [17.22, 67.28, 79.44, 6.34], 'PIN・自動ロック', 'PIN を変える。操作がないときに自動でロックするまでの時間', ['before', 'leave']],
+      [8, [17.22, 89.35, 79.44, 6.36], '書き出し・本番前のリセット', 'CSV の書き出しと、テストで回した分を消して 0 から始めるリセット。リセットは PIN をもう一度入れてから実行し、前の状態は操作の記録から戻せる', ['before', 'close']],
+    ] },
+];
+
+// 作業。steps は [文, [[画面id, 番号], ...]]。front は表の画面がどうなるか
+const TASKS = [
+  { id: 'before', name: '開場前の準備', when: '開場の 30 分前まで',
+    steps: [
+      ['管理画面を開き、PIN を決めて入れる', []],
+      ['開場と A賞の締切の時刻を確かめ、違っていれば直して保存', [['settings', 1], ['settings', 2], ['settings', 4]]],
+      ['表の右上の確認用ボタンを隠す', [['settings', 6]]],
+      ['テストで回した分をリセットし、出た数がすべて 0 になったのを確かめる', [['settings', 8], ['dash', 5]]],
+      ['自動ロックの時間を決める', [['settings', 7]]],
+    ], front: '待機画面のまま。リセットすると番号は 1 から' },
+  { id: 'patrol', name: 'ふだんの見回り', when: '15〜30 分ごと',
+    steps: [
+      ['景品の残りを見る', [['dash', 3], ['dash', 4], ['dash', 5]]],
+      ['A賞が予定どおりか見る（見出しの横の表示）', [['dash', 6], ['dash', 7]]],
+      ['回るペースが急に変わっていないか見る', [['dash', 9]]],
+      ['手元の景品の数と「残り」が合っているか、ときどき数える', [['stock', 1]]],
+    ], front: '変わらない' },
+  { id: 'mistake', name: 'ボタンを押し間違えた・2 回押した', when: '景品を渡す前に気づいたとき',
+    steps: [
+      ['直近の抽選で、その回の「取り消す」を押す', [['dash', 8]]],
+      ['古い回なら、抽選の履歴で番号から探して取り消す', [['history', 2], ['history', 1], ['history', 5]]],
+      ['「取り消し済み」になったのを確かめる', [['history', 4]]],
+    ], front: '出ている結果の画面はそのまま。もう一度押せば待機画面に戻る。次の抽選から、戻った在庫で決まる' },
+  { id: 'pause', name: '休憩・景品の補充で止める', when: '列を止めるとき',
+    steps: [
+      ['「受付を一時停止」を押す', [['dash', 2]]],
+      ['帯が「一時停止中」になったのを確かめる', [['dash', 1], ['dash', 10]]],
+      ['再開するときは同じボタン（受付を再開）', [['dash', 2]]],
+    ], front: '「しばらくお待ちください」を出し、外付けボタンを押しても回らない' },
+  { id: 'alate', name: 'A賞が予定より遅れている・早い', when: '進み具合に「遅れぎみ」「早めに出ている」が出たとき',
+    steps: [
+      ['予定の点線と実際の階段の差、いまの確率を見る。確率は残りの時間とペースから自動で上下するので、まずは様子を見る', [['dash', 6], ['dash', 7]]],
+      ['締切が近いのに大きく遅れているときは、A賞の出し方を「回数の目安で」に切り替えて保存', [['settings', 3], ['settings', 4]]],
+    ], front: '演出は変わらない。次の抽選から新しい出し方で決まる' },
+  { id: 'runout', name: 'B賞・C賞がなくなりそう', when: '残りのカードに橙色の注意が出たとき',
+    steps: [
+      ['なくなる時刻の見込みを見る', [['stock', 4]]],
+      ['片方がなくなっても、もう片方だけを出し続ける（自動）', [['stock', 3], ['dash', 4]]],
+      ['全部なくなりそうなら、列の案内（受付終了の時刻）をブースで相談する', [['dash', 5]]],
+    ], front: 'なくなった賞は出なくなる。全部なくなると「本日の受付は終了しました」を出し、回せなくなる' },
+  { id: 'count', name: '景品の数が合わない・追加・破損', when: '数え直して残りと合わないとき',
+    steps: [
+      ['在庫で、その賞の「数を直す」を押す', [['stock', 2]]],
+      ['用意した数を入れ直し、理由を選ぶ（メモも残せる）', [['stock', 2]]],
+      ['残りが合ったのを確かめる', [['stock', 1]]],
+      ['直したことは操作の記録に残る', [['ops', 2]]],
+    ], front: '次の抽選から新しい数で決まる' },
+  { id: 'undo', name: '管理画面での操作を間違えた', when: '取り消し・数の修正・設定などを間違えたとき',
+    steps: [
+      ['操作の記録で、その操作を探す', [['ops', 1], ['ops', 2]]],
+      ['「戻す」を押す（戻したことも記録に残る）', [['ops', 3]]],
+      ['抽選の取り消しだけを戻すなら、履歴の「元に戻す」でもよい', [['history', 5]]],
+    ], front: '戻した状態で、次の抽選から決まる' },
+  { id: 'leave', name: '席を離れる', when: 'PC の前から離れるとき',
+    steps: [
+      ['右上の「ロック」を押す', [['dash', 11]]],
+      ['戻ったら PIN を入れて開く。押し忘れても、設定した時間で自動でロックされる', [['settings', 7]]],
+    ], front: '変わらない（受付は続く）' },
+  { id: 'power', name: '電源が落ちた・ブラウザを閉じた', when: 'PC やブラウザが止まったとき',
+    steps: [
+      ['PC を起動し、表と裏を同じアドレスで開き直す。表は全画面に戻す', []],
+      ['PIN を入れ、出た数が止まる前と同じか確かめる。押すたびに保存しているので、続きから始まる', [['dash', 5], ['dash', 8]]],
+    ], front: '待機画面から。番号は続きから' },
+  { id: 'close', name: '受付終了・閉場後', when: '最後の来場者のあと',
+    steps: [
+      ['合計と残りを見て、手元の景品の数と合わせる', [['dash', 5], ['stock', 1]]],
+      ['抽選の履歴を CSV で書き出して保存する', [['history', 3], ['settings', 8]]],
+      ['リセットはしない（記録を残す）', []],
+    ], front: '全部なくなっていれば「本日の受付は終了しました」' },
+];
+
+const S = Object.fromEntries(SCREENS.map((s) => [s.id, s]));
+const T = Object.fromEntries(TASKS.map((t) => [t.id, t]));
+const ref = (sid, n) => {
+  const it = S[sid].items.find((x) => x[0] === n);
+  return `<a class="ref" href="#${sid}-${n}" data-hl="${sid}-${n}" title="${S[sid].no} ${S[sid].name}"><i>${n}</i>${S[sid].name}・${it[2]}</a>`;
+};
+
+document.getElementById('taskList').innerHTML = TASKS.map((t) => `
+  <section class="task" id="t-${t.id}">
+    <h3>${t.name}</h3><div class="when">${t.when}</div>
+    <ol>${t.steps.map(([txt, refs]) => `<li>${txt}${refs.length ? '<br>' + refs.map(([s, n]) => ref(s, n)).join('') : ''}</li>`).join('')}</ol>
+    <div class="front"><b>表の画面</b>：${t.front}</div>
+  </section>`).join('');
+
+document.getElementById('screens').innerHTML = SCREENS.map((s) => `
+  <h2 id="s-${s.id}"><small>SCREEN ${s.no}</small>${s.no} ${s.name}</h2>
+  <div class="screen">
+    <div class="meta"><span><b>開くとき</b>　${s.when}</span><a href="admin.html#${s.id}">管理画面でこの画面を開く →</a></div>
+    <div class="layout">
+      <div class="shotwrap"><div class="shot">
+        <img src="${s.img}" alt="${s.name}の画面" loading="lazy" width="${s.w}" height="${s.h}">
+        ${s.items.map(([n, r]) => `<a class="mk" id="mk-${s.id}-${n}" data-hl="${s.id}-${n}" href="#${s.id}-${n}" style="left:${r[0]}%;top:${r[1]}%;width:${r[2]}%;height:${r[3]}%"><b>${n}</b></a>`).join('')}
+      </div></div>
+      <ol class="items">
+        ${s.items.map(([n, , title, desc, use]) => `
+          <li id="${s.id}-${n}" data-hl="${s.id}-${n}">
+            <div class="t"><i>${n}</i>${title}</div>${desc}
+            ${use.length ? `<div class="use">${use.map((u) => `<a href="#t-${u}">${T[u].name}</a>`).join('')}</div>` : ''}
+          </li>`).join('')}
+      </ol>
+    </div>
+  </div>`).join('');
+
+// 番号と説明を、マウスを乗せた方・飛んできた方で光らせる
+function hl(key, on) {
+  document.querySelectorAll(`#mk-${key}, li[id="${key}"]`).forEach((el) => el.classList.toggle('on', on));
+}
+document.addEventListener('mouseover', (e) => { const el = e.target.closest('[data-hl]'); if (el) hl(el.dataset.hl, true); });
+document.addEventListener('mouseout', (e) => { const el = e.target.closest('[data-hl]'); if (el) hl(el.dataset.hl, false); });
+function fromHash() {
+  document.querySelectorAll('.mk.on, .items li.on').forEach((el) => el.classList.remove('on'));
+  const k = decodeURIComponent(location.hash.slice(1));
+  if (document.getElementById('mk-' + k)) hl(k, true);
+}
+addEventListener('hashchange', fromHash);
+fromHash();
+</script>
+</body>
+</html>
