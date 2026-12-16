@@ -725,6 +725,7 @@ async function buildCapsuleMaterials() {
     white: await printed('#f0efea', '#0b0b0b', ['date', 'title']),
     chrome: await printed('#d8d8d8', '#0b0b0b', ['title', 'date'], { metalness: 1, roughness: 0.1 }),
     gold: await printed('#f3cf5c', '#0b0b0b', ['title', 'date'], { metalness: 1, roughness: 0.14 }),
+    flame: await printed('#ff4a1c', '#1a0503', ['title', 'date'], { metalness: 1, roughness: 0.14 }), // A賞
   };
   capsuleMats.bottom = {
     white: phys({ color: '#efeee9' }),
@@ -733,6 +734,7 @@ async function buildCapsuleMaterials() {
     lime: phys({ color: ACCENT }),
     clear: new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.05, transmission: 1, thickness: 0.03, ior: 1.45, clearcoat: 1 }),
     gold: phys({ color: '#f3cf5c', metalness: 1, roughness: 0.14 }),
+    flame: phys({ color: '#ff3a1a', metalness: 1, roughness: 0.14 }), // A賞
   };
   capsuleMats.seam = new THREE.MeshPhysicalMaterial({ color: '#0a0a0a', roughness: 0.4 });
 }
@@ -816,10 +818,10 @@ function buildPile() {
 }
 
 // ---------------------------------------------------------------- 景品カード
-// 景品カードの仕上げ: A = ホログラムのキラカード、B = ゴールド（光る箔は文字と枠だけ）、C = グレーのつや消し
+// 景品カードの仕上げ: A = 赤〜オレンジの箔のキラカード（ラメ・光の帯・周りの星）、B = ゴールド（光る箔は文字と枠だけ）、C = グレーのつや消し
 // 色の絵（map）と、箔の部分だけ白く塗ったマスク（foil）を、同じ描き方で 2 枚作る
 const CARD_THEME = {
-  A: { bg: '#a9adb8', letter: '#0b0b0b', text: '#0b0b0b', frame: '#0b0b0b', sky: 0.3 },
+  A: { bg: '#ff4a1c', letter: '#1a0503', text: '#1a0503', frame: '#1a0503', sky: 0.28 },
   B: { bg: '#c49f4b', letter: '#f1d27a', text: '#0b0b0b', frame: '#f1d27a', sky: 0.35 },
   C: { bg: '#8e8f93', letter: '#151515', text: '#151515', frame: '#151515', sky: 0.4 },
 };
@@ -835,7 +837,31 @@ async function cardTexture(rank, serial, foil = false) {
   roundRect(ctx, 0, 0, W, Hh, 64);
   ctx.fillStyle = theme.bg;
   ctx.fill();
-  if (!foil) {
+  if (!foil && rank === 'A') {
+    // A: 赤〜オレンジの箔の模様を地に敷き、街並みは下へ消えるように刷る（地の模様を塗りつぶさない）
+    ctx.save();
+    roundRect(ctx, 0, 0, W, Hh, 64);
+    ctx.clip();
+    ctx.drawImage(fireCanvas(), 0, 0, W, Hh);
+    const [sx, sy, sw, sh] = kvPart('skyline');
+    const ph = Hh * 0.62, pw = Math.max(W, (sw / sh) * ph);
+    const [lc, lctx] = canvas(W, Hh);
+    lctx.filter = 'grayscale(1) contrast(1.15)';
+    lctx.drawImage(KV_IMG, sx, sy, sw, sh, (W - pw) / 2, Hh * 0.04, pw, ph);
+    lctx.filter = 'none';
+    lctx.globalCompositeOperation = 'destination-in';
+    const fadeA = lctx.createLinearGradient(0, ph * 0.62, 0, ph);
+    fadeA.addColorStop(0, '#000');
+    fadeA.addColorStop(1, '#0000');
+    lctx.fillStyle = fadeA;
+    lctx.fillRect(0, 0, W, Hh);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = theme.sky;
+    ctx.drawImage(lc, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  } else if (!foil) {
     // 武道館の空と街並みを薄く刷り込む
     ctx.save();
     roundRect(ctx, 0, 0, W, Hh, 64);
@@ -902,10 +928,45 @@ async function cardBackTexture(rank) {
   roundRect(ctx, 0, 0, W, Hh, 32);
   ctx.fillStyle = CARD_THEME[rank].bg;
   ctx.fill();
+  if (rank === 'A') {
+    ctx.save();
+    ctx.clip();
+    ctx.drawImage(fireCanvas(), 0, 0, W, Hh);
+    ctx.restore();
+  }
   const logo = await logoImage(CARD_THEME[rank].text);
   ctx.drawImage(logo, W / 2 - 160, Hh / 2 - 160 / LOGO_ASPECT, 320, 320 / LOGO_ASPECT);
   return tex(c);
 }
+// A賞の箔の地: 赤〜オレンジ〜金が斜めの帯と波で流れる模様（一度だけ作って使い回す）
+let FIRE = null;
+function fireCanvas() {
+  if (FIRE) return FIRE;
+  const W = 384, Hh = 534;
+  const [c, ctx] = canvas(W, Hh);
+  const img = ctx.createImageData(W, Hh);
+  // 深紅 → 赤オレンジ → オレンジ → 金 → オレンジ → 深紅（ぐるっと一周する色の輪）
+  const stops = ['#b80d1c', '#ff2f1a', '#ff6a1a', '#ffb43a', '#ff7a1c', '#e8231e'].map((h) => new THREE.Color(h));
+  const col = new THREE.Color();
+  for (let y = 0; y < Hh; y++) {
+    for (let x = 0; x < W; x++) {
+      const v = 0.55 * Math.sin((x * 0.9 + y) * 0.022) + 0.35 * Math.sin(x * 0.031 - y * 0.017 + Math.sin(y * 0.026) * 2.2) + (y / Hh) * 0.9 + (Math.random() - 0.5) * 0.05;
+      const u = (((v * 0.55) % 1) + 1) % 1 * stops.length;
+      const i0 = Math.floor(u), f = u - i0;
+      col.copy(stops[i0 % stops.length]).lerp(stops[(i0 + 1) % stops.length], f * f * (3 - 2 * f));
+      const i = (y * W + x) * 4;
+      img.data[i] = col.r * 255;
+      img.data[i + 1] = col.g * 255;
+      img.data[i + 2] = col.b * 255;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  FIRE = c;
+  return c;
+}
+// 演出用の時計（A賞のカードのラメ・光の帯・星のまたたきで共有）
+const FX_TIME = { value: 0 };
 // ホログラムの模様（干渉色の厚み）とラメの粒。A賞のカードで使う
 let HOLO = null;
 function holoTextures() {
@@ -937,11 +998,47 @@ function cardMaterial(rank, map, foil) {
   const common = { map, transparent: true, alphaTest: 0.5 };
   if (rank === 'A') {
     const h = holoTextures();
-    return new THREE.MeshPhysicalMaterial({
-      ...common, metalness: 0.6, metalnessMap: foil, roughness: 1, roughnessMap: h.glitter,
-      iridescence: 1, iridescenceMap: foil, iridescenceIOR: 1.8, iridescenceThicknessRange: [120, 1100], iridescenceThicknessMap: h.thickness,
-      clearcoat: 0.6, clearcoatRoughness: 0.08, envMapIntensity: 1.4,
+    const m = new THREE.MeshPhysicalMaterial({
+      ...common, metalness: 0.92, metalnessMap: foil, roughness: 1, roughnessMap: h.glitter, specularIntensity: 0.5,
+      // 干渉色は弱めに、暖色の厚みの範囲だけ（青や緑が出ない）
+      iridescence: 0.22, iridescenceMap: foil, iridescenceIOR: 1.6, iridescenceThicknessMap: h.thickness,
+      clearcoat: 0.22, clearcoatRoughness: 0.06, envMapIntensity: 1.5,
+      emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.3, // 暗い会場の映り込みでも赤が沈まない
     });
+    m.iridescenceThicknessMinimum = 420;
+    m.iridescenceThicknessMaximum = 640;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = FX_TIME;
+      sh.fragmentShader = sh.fragmentShader
+        .replace('void main() {', 'uniform float uTime;\nvoid main() {')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec2 uvS = vMapUv;
+          float fm = texture2D( metalnessMap, vMetalnessMapUv ).g; // 箔の部分だけ
+          vec3 nv = normalize( normal );
+          // 色が流れる: 傾きと時間で、赤と金のあいだを波がゆっくり進む
+          float flow = 0.5 + 0.5 * sin( dot( uvS, vec2( 6.0, 10.0 ) ) + nv.x * 9.0 + nv.y * 7.0 - uTime * 1.2 );
+          vec3 warm = mix( vec3( 1.0, 0.16, 0.04 ), vec3( 1.0, 0.7, 0.22 ), flow );
+          // 光が走る: 斜めの細い帯が、2.8 秒ごとに左下から右上へ抜ける
+          float diag = uvS.x * 0.75 - uvS.y;
+          float pos = mix( -1.9, 1.1, fract( uTime / 2.8 ) );
+          float band = exp( -pow( ( diag - pos ) * 15.0, 2.0 ) ) + 0.45 * exp( -pow( ( diag - pos + 0.14 ) * 30.0, 2.0 ) );
+          totalEmissiveRadiance += warm * fm * ( 0.08 + 0.15 * flow ) + vec3( 1.0, 0.62, 0.3 ) * fm * band * 0.75;
+          // ラメ: 細かい粒が、時間と傾きでばらばらにまたたく
+          vec2 g = uvS * vec2( 110.0, 153.0 );
+          vec2 cell = floor( g );
+          vec2 f = fract( g ) - 0.5;
+          float hsh = fract( sin( dot( cell, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+          float hsh2 = fract( hsh * 91.7 );
+          f -= ( vec2( hsh, hsh2 ) - 0.5 ) * 0.5;
+          float tw = pow( max( 0.0, sin( uTime * ( 1.3 + hsh2 * 2.6 ) + hsh * 50.0 + ( nv.x - nv.y ) * 30.0 ) ), 10.0 );
+          float grain = smoothstep( 0.3, 0.0, length( f ) );
+          float on = step( 0.72, hsh );
+          totalEmissiveRadiance += mix( vec3( 1.0, 0.55, 0.2 ), vec3( 1.0, 0.95, 0.8 ), hsh2 ) * on * tw * grain * fm * ( 2.2 + 3.0 * band );
+        }`);
+    };
+    m.customProgramCacheKey = () => 'cardA-fire';
+    return m;
   }
   if (rank === 'B') {
     return new THREE.MeshPhysicalMaterial({ ...common, metalness: 0.85, metalnessMap: foil, roughness: 0.38, clearcoat: 0.3, clearcoatRoughness: 0.2, envMapIntensity: 1.1 });
@@ -954,7 +1051,7 @@ async function makeCard(rank, serial) {
   const geo = new THREE.PlaneGeometry(CARD_W, CARD_H);
   const foil = CARD_FOIL[rank] ? await cardTexture(rank, serial, true) : null;
   const front = new THREE.Mesh(geo, cardMaterial(rank, await cardTexture(rank, serial), foil));
-  // 背面: A は全面ホログラム、B は金の紙、C はグレー
+  // 背面: A は全面が赤オレンジの箔、B は金の紙、C はグレー
   const backFoil = rank === 'A' ? (() => {
     const [c, ctx] = canvas(8, 8);
     ctx.fillStyle = '#fff';
@@ -966,8 +1063,63 @@ async function makeCard(rank, serial) {
   back.position.z = -0.002;
   g.add(front, back);
   g.userData.mats = [front.material, back.material];
+  if (rank === 'A') g.add(new THREE.Points(sparkGeo(), SPARK_MAT)); // 周りでまたたく星
   return g;
 }
+
+// A賞のカードの周りでまたたく星（点スプライト 1 回の描画で、重くならない）
+const SPARK_N = 90;
+let SPARK_GEO = null;
+function sparkGeo() {
+  if (SPARK_GEO) return SPARK_GEO;
+  const pos = new Float32Array(SPARK_N * 3), seed = new Float32Array(SPARK_N);
+  for (let i = 0; i < SPARK_N; i++) {
+    // カードの縁のまわり（外側に少しはみ出す帯）に散らす。1/4 はカードの上にも乗せる
+    const onCard = i % 4 === 0;
+    let x, y;
+    if (onCard) {
+      x = (Math.random() - 0.5) * CARD_W * 0.9;
+      y = (Math.random() - 0.5) * CARD_H * 0.9;
+    } else {
+      const side = Math.random() * 2 * (CARD_W + CARD_H);
+      const out = 0.02 + Math.random() * 0.14;
+      if (side < CARD_W) [x, y] = [side - CARD_W / 2, CARD_H / 2 + out];
+      else if (side < 2 * CARD_W) [x, y] = [side - 1.5 * CARD_W, -CARD_H / 2 - out];
+      else if (side < 2 * CARD_W + CARD_H) [x, y] = [CARD_W / 2 + out, side - 2 * CARD_W - CARD_H / 2];
+      else [x, y] = [-CARD_W / 2 - out, side - 2 * CARD_W - 1.5 * CARD_H];
+    }
+    pos.set([x, y, onCard ? 0.012 : (Math.random() - 0.3) * 0.08], i * 3);
+    seed[i] = Math.random();
+  }
+  SPARK_GEO = new THREE.BufferGeometry();
+  SPARK_GEO.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  SPARK_GEO.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  return SPARK_GEO;
+}
+const SPARK_MAT = new THREE.ShaderMaterial({
+  uniforms: { uTime: FX_TIME, uPx: { value: 800 } },
+  vertexShader: `
+    attribute float aSeed; uniform float uTime; uniform float uPx; varying float vA; varying float vS;
+    void main(){
+      float t = uTime * (0.7 + aSeed * 1.1) + aSeed * 40.;
+      vA = pow(max(0., sin(t * 1.8)), 4.);
+      vS = aSeed;
+      vec3 p = position + vec3(sin(t * .7), cos(t * .9), 0.) * .012;
+      vec4 mv = modelViewMatrix * vec4(p, 1.);
+      gl_PointSize = (0.035 + 0.06 * fract(aSeed * 7.3)) * uPx / -mv.z * (0.4 + 0.6 * vA);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    varying float vA; varying float vS;
+    void main(){
+      vec2 p = gl_PointCoord - .5; float r = length(p);
+      float ray = max(0., 1. - abs(p.x) * 14.) * max(0., 1. - abs(p.y) * 2.1) + max(0., 1. - abs(p.y) * 14.) * max(0., 1. - abs(p.x) * 2.1);
+      float core = exp(-r * r * 90.);
+      vec3 c = mix(vec3(1., .32, .08), vec3(1., .92, .75), core);
+      gl_FragColor = vec4(c * (ray * .9 + core * 1.6) * vA * (vS > .5 ? 1.8 : 1.2), 1.);
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+});
 
 // ---------------------------------------------------------------- エフェクト
 const rays = new THREE.Mesh(
@@ -1003,6 +1155,8 @@ confetti.visible = false;
 scene.add(confetti);
 const conf = Array.from({ length: CONF_N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), w: new THREE.Vector3(), alive: false }));
 const CONF_COLORS = [ACCENT, ACCENT, '#ffffff', '#0b0b0b', '#c9c9c9', '#f3cf5c'].map((c) => new THREE.Color(c));
+// A賞は赤〜オレンジ〜金の紙吹雪（B・C とは一目で違う色に）
+const CONF_COLORS_A = ['#ff2f1a', '#ff4a1c', '#ff6a1a', '#ff8f24', '#ffb43a', '#ffd27a', '#c8101e', '#ffffff'].map((c) => new THREE.Color(c));
 const dummy = new THREE.Object3D();
 function burst(origin, rank) {
   const n = rank === 'A' ? CONF_N : rank === 'B' ? 260 : 200;
@@ -1016,7 +1170,8 @@ function burst(origin, rank) {
     c.v.set(Math.cos(a) * sp, up, Math.sin(a) * sp * 0.6 + 0.3);
     c.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
     c.w.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18);
-    confetti.setColorAt(i, CONF_COLORS[(Math.random() * CONF_COLORS.length) | 0]);
+    const pal = rank === 'A' ? CONF_COLORS_A : CONF_COLORS;
+    confetti.setColorAt(i, pal[(Math.random() * pal.length) | 0]);
   });
   confetti.instanceColor.needsUpdate = true;
 }
@@ -1086,13 +1241,14 @@ async function start() {
     return;
   }
   const isA = res.rank === 'A';
-  const style = isA ? ['gold', 'gold'] : [['lime', 'black', 'white', 'chrome'][(Math.random() * 4) | 0], 'clear'];
+  const style = isA ? ['flame', 'flame'] : [['lime', 'black', 'white', 'chrome'][(Math.random() * 4) | 0], 'clear'];
   starting = true;
   const cap = makeCapsule(style, true);
   cap.position.copy(ROLL_FROM);
   cap.visible = false;
   scene.add(cap);
   const card = await makeCard(res.rank, res.serial);
+  renderer.compile(card, camera, scene); // 開いた瞬間にシェーダーの準備で引っかからないよう、先に用意
   card.visible = false;
   scene.add(card);
   // 待ちを短く。B・C はすぐ開け、A賞だけ溜めてから開ける
@@ -1102,7 +1258,8 @@ async function start() {
   seq = { t0: elapsed, res, cap, card, T, idleFrom: idlePose(elapsed), cues: new Set(), spin: Math.random() * 6, slot: cardSlot() };
   starting = false;
   setState('play'); // seq を作ってから切り替える（カードの用意を待つ間に演出が走らないように）
-  rays.material.uniforms.uColor.value.set(isA ? '#ffe680' : res.rank === 'B' ? '#ffffff' : ACCENT);
+  rays.material.uniforms.uColor.value.set(isA ? '#ff5a1f' : res.rank === 'B' ? '#ffffff' : ACCENT);
+  document.getElementById('result').classList.toggle('rank-a', isA);
   document.getElementById('rRank').textContent = res.prize.label;
   document.getElementById('rName').textContent = res.prize.name;
   document.getElementById('rEn').textContent = res.prize.en;
@@ -1203,7 +1360,7 @@ function updatePlay(t) {
     cap.quaternion.copy(qFace).multiply(q0.setFromEuler(new THREE.Euler(0, 0, Math.sin(t * 60) * s)));
     glow.position.copy(cap.position);
     glow.intensity = Math.pow(k, 2) * (isA ? 4 * beat : 1.6) * LIGHT;
-    glow.color.set(isA ? '#ffd56a' : ACCENT);
+    glow.color.set(isA ? '#ff5a24' : ACCENT);
     if (isA) {
       // 開く前から光が漏れ出し、画面が少しずつ明るくなる
       rays.visible = true;
@@ -1228,7 +1385,7 @@ function updatePlay(t) {
       burst(PRESENT.clone().add(V(0, 0.05, 0)), res.rank);
       openShells(cap, isA);
       rays.visible = true;
-      if (isA) flash();
+      if (isA) flash('#ff7a3a');
     });
     stepShells(t);
     glow.position.copy(PRESENT);
@@ -1451,8 +1608,9 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (el.style.opacity = 0), 1800);
 }
-function flash() {
+function flash(color = '#fff') {
   const el = document.getElementById('flash');
+  el.style.background = color;
   el.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 450, easing: 'ease-out' });
 }
 function updateDebug() {
@@ -1503,6 +1661,8 @@ function frame(dt) {
     updateReset();
   }
   if (rays.visible) rays.material.uniforms.uTime.value = elapsed;
+  FX_TIME.value = elapsed;
+  SPARK_MAT.uniforms.uPx.value = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   updateConfetti(dt);
   camera.position.copy(camPos);
   camera.lookAt(camAt);
@@ -1547,6 +1707,7 @@ async function init() {
   resize();
   await Promise.all([rebuildBackdrop(), buildMachine(), buildCapsuleMaterials()]);
   buildPile();
+  fireCanvas(); // A賞の箔の模様を先に作っておく
   const p = idlePose(0);
   camPos.copy(p.pos);
   camAt.copy(p.at);
