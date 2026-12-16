@@ -144,6 +144,15 @@
   #ptr.loading .ic .arrow{ animation:spin .8s linear infinite; }
   #ptr.done .ic .arrow{ display:none; }
   #ptr.done .ic .check{ display:block; }
+  /* デモ再生: 指の位置を示す丸 */
+  #finger{ position:absolute; left:50%; top:0; width:44px; height:44px; margin-left:-22px; z-index:8; border-radius:50%;
+    background:rgba(255,255,255,.35); box-shadow:0 0 0 1px rgba(255,255,255,.6), 0 4px 16px rgba(0,0,0,.35);
+    opacity:0; pointer-events:none; transition:opacity .2s; }
+  #finger.on{ opacity:1; }
+  .notes .demo{ display:inline-flex; align-items:center; gap:8px; margin-top:14px; font-size:13px; font-weight:700;
+    color:#101010; background:#fff; border:0; padding:9px 18px; }
+  .notes .demo:disabled{ opacity:.5; cursor:default; }
+  .notes .demo svg{ width:12px; height:12px; }
   #ptr .hint{ position:absolute; top:46px; left:50%; transform:translateX(-50%); white-space:nowrap;
     font-family:var(--jp); font-size:11px; color:rgba(255,255,255,.7); transition:opacity .15s; }
   @keyframes spin{ to{ transform:rotate(360deg); } }
@@ -195,9 +204,10 @@
 
     <h2>さわり方</h2>
     <ol>
-      <li><b>下に引っぱって更新</b>：画面の一番上で下に引っぱる（PC はマウスでドラッグ）。一定の長さを超えるとアイコンが白に切り替わり、離すと更新。</li>
+      <li><b>下に引っぱって更新</b>：画面の一番上で下に引っぱる（PC はマウスでドラッグするか、下の「デモ再生」ボタン）。一定の長さを超えるとアイコンが白に切り替わり、離すと更新。</li>
       <li><b>更新ボタン</b>：「会員証を変更」の左の「更新」をタップ。</li>
     </ol>
+    <button class="demo" id="demoPull" type="button"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="#101010"/></svg>引っぱって更新をデモ再生</button>
     <p class="muted" style="margin-top:6px">どちらも同じ更新処理を呼びます。完了すると画面上部にデザインシステムの Toast（Success）で「最新の情報に更新しました」を出します（3秒で消える・×で閉じる）。また、新しい会員証が届いた想定で「会員証を変更」に新着の丸が付き、カードの下の更新時刻が変わります。</p>
 
     <h2>ボタンの置き場所</h2>
@@ -230,6 +240,7 @@
           <div class="hint" id="ptrHint"></div>
         </div>
 
+        <div id="finger"></div>
         <div id="scroller">
           <div id="content">
             <div id="bgblur"></div>
@@ -504,6 +515,38 @@
   scroller.addEventListener('mousedown', e => { if (e.button === 0 && !e.target.closest('button')) onStart(e.clientY); });
   addEventListener('mousemove', e => onMove(e.clientY, e));
   addEventListener('mouseup', onEnd);
+
+  /* ---- デモ再生: 指で下に引っぱって離す動きを自動で再生（PC で見せる用） ---- */
+  const finger = $('finger'), demoBtn = $('demoPull');
+  const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+  function demoPull(){
+    if (busy || startY !== null) return;
+    demoBtn.disabled = true;
+    scroller.scrollTo({ top:0, behavior:'smooth' });
+    setTimeout(() => {
+      const Y0 = 260, DIST = 230, DUR = 1000;
+      animate(false); pull = 0;
+      finger.style.transform = `translateY(${Y0}px)`; finger.classList.add('on');
+      let t0 = null, armed = false;
+      function step(now){
+        if (t0 === null) t0 = now + 250;               // 指を置いてから少し待って引き始める
+        const k = Math.min(1, Math.max(0, (now - t0) / DUR));
+        const dy = ease(k) * DIST;
+        pull = damp(dy);
+        finger.style.transform = `translateY(${Y0 + dy}px)`;
+        if (pull >= TH && !armed){ armed = true; }
+        render(pull);
+        if (k < 1) return requestAnimationFrame(step);
+        setTimeout(() => {                             // 「離して更新」を見せてから離す
+          finger.classList.remove('on');
+          animate(true); render(HOLD, 'loading'); refresh('pull'); pull = 0;
+          setTimeout(() => demoBtn.disabled = false, LOAD_MS + 900);
+        }, 450);
+      }
+      requestAnimationFrame(step);
+    }, scroller.scrollTop > 0 ? 400 : 0);
+  }
+  demoBtn.addEventListener('click', demoPull);
 
   /* ---- タブバー: Mypage を選択状態に ---- */
   if (window.Tabbar) Tabbar.setActive(4);
