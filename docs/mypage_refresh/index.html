@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- Be With You マイページ — 更新（リフレッシュ）プロトタイプ
-     下に引っぱって更新（pull to refresh）＋ 更新ボタン の両方入り。
+     今回の対応は更新ボタン。下に引っぱって更新（pull to refresh）は参考として入れているが対応外
+     （入れるならアプリ全ページで同じ動きにそろえる必要があるため、別案件で全体対応する）。
      ベース: ui_video/mypage（Figma Renewal_UI_Design 7332:33088）
      タブバーは tabbar/ (tabbar 260726 dist のコピー) -->
 <html lang="ja">
@@ -39,6 +40,8 @@
   .notes b{ color:#fff; font-weight:700; }
   .notes .rec{ border:1px solid rgba(255,255,255,.14); border-radius:12px; padding:12px 14px; background:rgba(255,255,255,.04); }
   .notes .rec .tag{ display:inline-block; font-size:11px; font-weight:700; color:#101010; background:#fff; border-radius:99px; padding:1px 8px; margin-right:6px; }
+  .notes .policy{ border:1px solid rgba(255,196,0,.45); background:rgba(255,196,0,.08); border-radius:12px; padding:12px 14px; margin-bottom:4px; }
+  .notes .policy b{ color:#ffd257; }
   .notes .muted{ color:#8a8a90; }
   .notes button{ margin-top:18px; font:inherit; font-size:12px; color:#fff; background:none; border:1px solid rgba(255,255,255,.3); border-radius:99px; padding:5px 14px; cursor:pointer; }
 
@@ -200,15 +203,24 @@
 <div class="stage">
   <aside class="notes">
     <h1>マイページ 更新プロトタイプ</h1>
-    <div class="sub">Be With You ／ 下に引っぱって更新 ＋ 更新ボタン（両方入り）</div>
+    <div class="sub">Be With You ／ 今回の対応は「更新ボタン」。下に引っぱって更新は参考（対応外）</div>
+
+    <div class="policy">
+      <b>方針：下に引っぱって更新は今回の対応から外す</b>
+      <ul style="margin-top:6px">
+        <li>引っぱって更新を入れるなら、マイページだけでなく<b>アプリの他のページもすべて同じ動き</b>にそろえる必要がある。</li>
+        <li>そのため今回（年始の会員証配布まで）は<b>更新ボタンのみ</b>を対応とする。</li>
+        <li>引っぱって更新をやる場合は、アプリ全体の対応として<b>別の案件で進める</b>。この画面の動きはその参考として残している。</li>
+      </ul>
+    </div>
 
     <h2>さわり方</h2>
     <ol>
-      <li><b>下に引っぱって更新</b>：画面の一番上で下に引っぱる（PC はマウスでドラッグするか、下の「デモ再生」ボタン）。一定の長さを超えるとアイコンが白に切り替わり、離すと更新。</li>
-      <li><b>更新ボタン</b>：「会員証を変更」の左の「更新」をタップ。</li>
+      <li><b>更新ボタン（今回の対応）</b>：「会員証を変更」の左の「更新」をタップ。</li>
+      <li><b>下に引っぱって更新（参考・今回は対応外）</b>：画面の一番上で下に引っぱる（PC はマウスでドラッグするか、下の「デモ再生」ボタン）。一定の長さを超えるとアイコンが白に切り替わり、離すと更新。</li>
     </ol>
-    <button class="demo" id="demoPull" type="button"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="#101010"/></svg>引っぱって更新をデモ再生</button>
-    <p class="muted" style="margin-top:6px">どちらも同じ更新処理を呼びます。完了すると画面上部にデザインシステムの Toast（Success）で「最新の情報に更新しました」を出します（3秒で消える・×で閉じる）。また、新しい会員証が届いた想定で「会員証を変更」に新着の丸が付き、カードの下の更新時刻が変わります。</p>
+    <button class="demo" id="demoPull" type="button"><svg viewBox="0 0 12 12"><path d="M2 1l9 5-9 5z" fill="#101010"/></svg>引っぱって更新をデモ再生（参考）</button>
+    <p class="muted" style="margin-top:6px">どちらも同じ更新処理です。完了すると画面上部にデザインシステムの Toast（Success）で「最新の情報に更新しました」を出します（3秒で消える・×で閉じる）。また、新しい会員証が届いた想定で「会員証を変更」に新着の丸が付き、カードの下の更新時刻が変わります。</p>
 
     <h2>ボタンの置き場所</h2>
     <div class="rec">
