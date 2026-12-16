@@ -946,7 +946,7 @@ function fireCanvas() {
   const [c, ctx] = canvas(W, Hh);
   const img = ctx.createImageData(W, Hh);
   // 深紅 → 赤オレンジ → オレンジ → 金 → オレンジ → 深紅（ぐるっと一周する色の輪）
-  const stops = ['#b80d1c', '#ff2f1a', '#ff6a1a', '#ffb43a', '#ff7a1c', '#e8231e'].map((h) => new THREE.Color(h));
+  const stops = ['#e0201c', '#ff3a1a', '#ff4e1a', '#ff6a22', '#ff4e1a', '#f0301c'].map((h) => new THREE.Color(h));
   const col = new THREE.Color();
   for (let y = 0; y < Hh; y++) {
     for (let x = 0; x < W; x++) {
@@ -964,6 +964,41 @@ function fireCanvas() {
   ctx.putImageData(img, 0, 0);
   FIRE = c;
   return c;
+}
+// ホロ箔の模様（斜めの細い線の格子と、ところどころの星）。繰り返して敷く
+let HOLO_PAT = null;
+function holoPattern() {
+  if (HOLO_PAT) return HOLO_PAT;
+  const N = 256;
+  const [c, ctx] = canvas(N, N);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, N, N);
+  ctx.strokeStyle = 'rgba(255,255,255,.32)';
+  ctx.lineWidth = 1.2;
+  for (let k = -N; k < 2 * N; k += 8) {
+    ctx.beginPath();
+    ctx.moveTo(k, 0);
+    ctx.lineTo(k + N, N);
+    ctx.moveTo(k + N, 0);
+    ctx.lineTo(k, N);
+    ctx.stroke();
+  }
+  const star = (x, y, r) => {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2, rr = i % 2 ? r * 0.28 : r;
+      ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.fill();
+  };
+  ctx.fillStyle = '#fff';
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    const ox = (y % 2) * 32;
+    for (const dx of [-N, 0, N]) star(x * 64 + 32 + ox + dx, y * 64 + 32, 11); // 端でつながるように
+  }
+  HOLO_PAT = tex(c, false);
+  HOLO_PAT.wrapS = HOLO_PAT.wrapT = THREE.RepeatWrapping;
+  return HOLO_PAT;
 }
 // 演出用の時計（A賞のカードのラメ・光の帯・星のまたたきで共有）
 const FX_TIME = { value: 0 };
@@ -1000,44 +1035,54 @@ function cardMaterial(rank, map, foil) {
     const h = holoTextures();
     const m = new THREE.MeshPhysicalMaterial({
       ...common, metalness: 0.92, metalnessMap: foil, roughness: 1, roughnessMap: h.glitter, specularIntensity: 0.5,
-      // 干渉色は弱めに、暖色の厚みの範囲だけ（青や緑が出ない）
-      iridescence: 0.22, iridescenceMap: foil, iridescenceIOR: 1.6, iridescenceThicknessMap: h.thickness,
       clearcoat: 0.22, clearcoatRoughness: 0.06, envMapIntensity: 1.5,
-      emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.3, // 暗い会場の映り込みでも赤が沈まない
+      emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.2, // 暗い会場の映り込みでも赤が沈まない
     });
-    m.iridescenceThicknessMinimum = 420;
-    m.iridescenceThicknessMaximum = 640;
+    // トレカのホロ箔: 見る角度とライトの向きで、虹〜赤金の反射帯と箔の模様の光り方が動く（時間では動かさない）
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = FX_TIME;
+      sh.uniforms.uHoloPat = { value: holoPattern() };
+      sh.uniforms.uThick = { value: h.thickness };
       sh.fragmentShader = sh.fragmentShader
-        .replace('void main() {', 'uniform float uTime;\nvoid main() {')
+        .replace('void main() {', 'uniform sampler2D uHoloPat;\nuniform sampler2D uThick;\nvoid main() {')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           vec2 uvS = vMapUv;
-          float fm = texture2D( metalnessMap, vMetalnessMapUv ).g; // 箔の部分だけ
-          vec3 nv = normalize( normal );
-          // 色が流れる: 傾きと時間で、赤と金のあいだを波がゆっくり進む
-          float flow = 0.5 + 0.5 * sin( dot( uvS, vec2( 6.0, 10.0 ) ) + nv.x * 9.0 + nv.y * 7.0 - uTime * 1.2 );
-          vec3 warm = mix( vec3( 1.0, 0.16, 0.04 ), vec3( 1.0, 0.7, 0.22 ), flow );
-          // 光が走る: 斜めの細い帯が、2.8 秒ごとに左下から右上へ抜ける
-          float diag = uvS.x * 0.75 - uvS.y;
-          float pos = mix( -1.9, 1.1, fract( uTime / 2.8 ) );
-          float band = exp( -pow( ( diag - pos ) * 15.0, 2.0 ) ) + 0.45 * exp( -pow( ( diag - pos + 0.14 ) * 30.0, 2.0 ) );
-          totalEmissiveRadiance += warm * fm * ( 0.08 + 0.15 * flow ) + vec3( 1.0, 0.62, 0.3 ) * fm * band * 0.75;
-          // ラメ: 細かい粒が、時間と傾きでばらばらにまたたく
+          float fm = texture2D( metalnessMap, vMetalnessMapUv ).g; // 箔の部分だけ（文字・ロゴは光らせない）
+          vec3 N = normalize( normal );
+          vec3 Vd = normalize( vViewPosition );
+          vec3 L = normalize( vec3( -0.3, 0.55, 0.78 ) ); // カメラの少し上・左からの光（cardLight の向き）
+          float nh = max( dot( N, normalize( Vd + L ) ), 0.0 );
+          vec2 tl = ( Vd - N * dot( Vd, N ) ).xy; // 面に沿った視線の傾き。場所と、カードの傾きで変わる
+          float th = texture2D( uThick, uvS * vec2( 1.0, 1.39 ) ).r;
+          // 斜めの反射帯: 位置は「面に沿った視線の傾き＋カードの向き」で決まる。カードが傾くと帯が面の上を滑る
+          vec2 ang = tl + N.xy * 0.7;
+          float q = dot( ang, vec2( 0.51, 0.86 ) ) + ( th - 0.5 ) * 0.035;
+          float sheen = pow( 0.5 + 0.5 * cos( q * 30.0 ), 3.0 );
+          float ph = q * 4.5 + th * 0.25; // 帯の中で色が移る（虹〜赤金）
+          vec3 rainbow = 0.5 + 0.5 * cos( 6.2832 * ( ph + vec3( 0.0, 0.33, 0.67 ) ) );
+          rainbow.b *= 0.45; // 赤の上で桃色に寄りすぎないよう青を控える
+          vec3 warm = mix( vec3( 1.0, 0.14, 0.04 ), vec3( 1.0, 0.78, 0.3 ), 0.5 + 0.5 * cos( 6.2832 * ph * 1.7 + 1.3 ) );
+          vec3 holo = mix( warm, rainbow, 0.26 );
+          // 箔の模様（斜めの細い線と星）: 反射帯に入った所だけ強く光る
+          float pat = texture2D( uHoloPat, uvS * vec2( 4.0, 5.56 ) ).r;
+          float spot = pow( nh, 30.0 ); // ライトの映り込み
+          totalEmissiveRadiance += fm * holo * ( sheen * ( 0.28 + 1.5 * pat ) + spot * ( 0.3 + 1.2 * pat ) + 0.03 );
+          // ラメ: 粒ごとに向きが違い、反射の角度が合った粒だけが光る（カードが傾くとまたたく）
           vec2 g = uvS * vec2( 110.0, 153.0 );
           vec2 cell = floor( g );
           vec2 f = fract( g ) - 0.5;
           float hsh = fract( sin( dot( cell, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
           float hsh2 = fract( hsh * 91.7 );
           f -= ( vec2( hsh, hsh2 ) - 0.5 ) * 0.5;
-          float tw = pow( max( 0.0, sin( uTime * ( 1.3 + hsh2 * 2.6 ) + hsh * 50.0 + ( nv.x - nv.y ) * 30.0 ) ), 10.0 );
+          vec2 facet = vec2( hsh, hsh2 ) - 0.5; // 粒の面の向き
+          float al = 1.0 - length( ang * 4.0 - facet * 1.6 );
+          float tw = pow( clamp( al, 0.0, 1.0 ), 6.0 );
           float grain = smoothstep( 0.3, 0.0, length( f ) );
-          float on = step( 0.72, hsh );
-          totalEmissiveRadiance += mix( vec3( 1.0, 0.55, 0.2 ), vec3( 1.0, 0.95, 0.8 ), hsh2 ) * on * tw * grain * fm * ( 2.2 + 3.0 * band );
+          float on = step( 0.6, hsh );
+          totalEmissiveRadiance += mix( vec3( 1.0, 0.5, 0.18 ), vec3( 1.0, 0.95, 0.85 ), hsh2 ) * on * tw * grain * fm * ( 1.2 + 4.0 * sheen );
         }`);
     };
-    m.customProgramCacheKey = () => 'cardA-fire';
+    m.customProgramCacheKey = () => 'cardA-holo';
     return m;
   }
   if (rank === 'B') {
@@ -1398,7 +1443,9 @@ function updatePlay(t) {
     card.position.lerpVectors(PRESENT, CARD_AT, E.out(kc));
     card.position.y += Math.sin(elapsed * 1.3) * 0.012 * kc;
     card.scale.setScalar(Math.max(0.02, ec));
-    card.rotation.set(Math.sin(elapsed * 0.9) * 0.04 * kc, (1 - E.out(kc)) * Math.PI * 4 + Math.sin(elapsed * 0.7) * 0.16 * kc, 0);
+    // A賞は大きめにゆっくり傾けて、ホロの反射が面の上を動くのを見せる
+    const tilt = isA ? [0.16, 0.3, 0.05] : [0.04, 0.16, 0];
+    card.rotation.set(Math.sin(elapsed * 0.9) * tilt[0] * kc, (1 - E.out(kc)) * Math.PI * 4 + Math.sin(elapsed * 0.7) * tilt[1] * kc, Math.sin(elapsed * 0.5) * tilt[2] * kc);
 
     rays.position.copy(CARD_AT).add(V(0, 0, -0.35));
     rays.scale.setScalar(lerp(0.15, isA ? 0.85 : 0.7, E.out(seg(t, T.open, T.open + 0.8))));
@@ -1708,6 +1755,7 @@ async function init() {
   await Promise.all([rebuildBackdrop(), buildMachine(), buildCapsuleMaterials()]);
   buildPile();
   fireCanvas(); // A賞の箔の模様を先に作っておく
+  holoPattern();
   const p = idlePose(0);
   camPos.copy(p.pos);
   camAt.copy(p.at);
