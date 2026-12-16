@@ -1,4 +1,9 @@
-.claude/
+# Claude の設定は個人ごと。共有するのはプロト公開のスキルとプレビュー設定だけ
+.claude/*
+!.claude/launch.json
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/proto-publish/
 
 # tabbar コンポーネントの生成物(配布は docs/tabbar/dist を使う)
 components/tabbar-260726/dist/
